@@ -338,6 +338,45 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .hc .buildup i.k-easy { background: #FFD400; }
 .hc .buildup i.k-race { background: #FFFFFF; }
 
+/* the signpost on the Goal step: sign-sized, centred, its base clear of what follows */
+.wiz .finger { max-width: 440px; margin: 8px auto 44px; }
+.wiz .arm { width: 84%; }
+
+/* ---------- the print view: a plain light page, on screen and on paper ---------- */
+.print-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 18px 0; }
+.print-bar .btn:not(.soft) { margin-left: auto; }
+.print-sheet { background: #FFFFFF; color: #111A26; border-radius: 12px; padding: 36px 40px; font-size: 13px; line-height: 1.4; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+.print-sheet .ph { display: flex; justify-content: space-between; gap: 20px; border-bottom: 3px solid #111A26; padding-bottom: 12px; margin-bottom: 12px; }
+.print-sheet .ph h1 { margin: 2px 0 4px; font-size: 28px; color: #111A26; }
+.print-sheet .ph p { margin: 0; color: #3A4A5E; }
+.print-sheet .pk { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 900; color: #3A4A5E !important; }
+.print-sheet .pmark { width: 54px; height: 54px; flex: none; color: #111A26; }
+.print-sheet .pmark svg { width: 100%; height: 100%; }
+.print-sheet .ppace, .print-sheet .pnote { margin: 0 0 10px; color: #3A4A5E; }
+.pweek { break-inside: avoid; page-break-inside: avoid; margin-top: 14px; }
+.pweek h2 { font-size: 15px; margin: 0 0 4px; color: #111A26; }
+.pweek h2 span { font-weight: 700; color: #3A4A5E; font-size: 13px; }
+.pweek table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pweek td { border-top: 1px solid #C9D3DF; padding: 5px 6px; vertical-align: top; }
+.pweek tr.long b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.pweek tr.race b { text-transform: uppercase; letter-spacing: .04em; }
+.pbox { width: 22px; }
+.pbox .box { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid #111A26; border-radius: 3px; font-size: 12px; font-weight: 900; line-height: 1; }
+.pday { width: 64px; white-space: nowrap; font-weight: 800; }
+.pmin { width: 56px; text-align: right; white-space: nowrap; color: #3A4A5E; }
+.psteps { color: #3A4A5E; font-size: 12px; }
+.pfoot { margin-top: 18px; border-top: 1px solid #C9D3DF; padding-top: 8px; font-size: 11px; color: #3A4A5E; }
+@media (max-width: 620px) { .print-sheet { padding: 20px 16px; } .print-sheet .pmark { display: none; } }
+@page { margin: 14mm; }
+@media print {
+  html, body { background: #FFFFFF none !important; color: #111A26 !important; }
+  body::before, body::after { display: none !important; }
+  .top, .rule, .foot, .print-bar, dialog { display: none !important; }
+  .wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-sheet { box-shadow: none; border-radius: 0; padding: 0; font-size: 11pt; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 </style>
 </head>
 <body>
@@ -346,7 +385,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.4.0">v1.4.0</span>
+  <span class="ver" title="Waymark, version v1.5.0">v1.5.0</span>
   <a class="top-btn" href="../" title="Back to your plan">&larr;<span class="t">&nbsp;Your plan</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
