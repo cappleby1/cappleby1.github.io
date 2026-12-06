@@ -339,6 +339,45 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .hc .buildup i.k-easy { background: #FFD400; }
 .hc .buildup i.k-race { background: #FFFFFF; }
 
+/* the signpost on the Goal step: sign-sized, centred, its base clear of what follows */
+.wiz .finger { max-width: 440px; margin: 8px auto 44px; }
+.wiz .arm { width: 84%; }
+
+/* ---------- the print view: a plain light page, on screen and on paper ---------- */
+.print-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 18px 0; }
+.print-bar .btn:not(.soft) { margin-left: auto; }
+.print-sheet { background: #FFFFFF; color: #111A26; border-radius: 12px; padding: 36px 40px; font-size: 13px; line-height: 1.4; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+.print-sheet .ph { display: flex; justify-content: space-between; gap: 20px; border-bottom: 3px solid #111A26; padding-bottom: 12px; margin-bottom: 12px; }
+.print-sheet .ph h1 { margin: 2px 0 4px; font-size: 28px; color: #111A26; }
+.print-sheet .ph p { margin: 0; color: #3A4A5E; }
+.print-sheet .pk { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 900; color: #3A4A5E !important; }
+.print-sheet .pmark { width: 54px; height: 54px; flex: none; color: #111A26; }
+.print-sheet .pmark svg { width: 100%; height: 100%; }
+.print-sheet .ppace, .print-sheet .pnote { margin: 0 0 10px; color: #3A4A5E; }
+.pweek { break-inside: avoid; page-break-inside: avoid; margin-top: 14px; }
+.pweek h2 { font-size: 15px; margin: 0 0 4px; color: #111A26; }
+.pweek h2 span { font-weight: 700; color: #3A4A5E; font-size: 13px; }
+.pweek table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pweek td { border-top: 1px solid #C9D3DF; padding: 5px 6px; vertical-align: top; }
+.pweek tr.long b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.pweek tr.race b { text-transform: uppercase; letter-spacing: .04em; }
+.pbox { width: 22px; }
+.pbox .box { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid #111A26; border-radius: 3px; font-size: 12px; font-weight: 900; line-height: 1; }
+.pday { width: 64px; white-space: nowrap; font-weight: 800; }
+.pmin { width: 56px; text-align: right; white-space: nowrap; color: #3A4A5E; }
+.psteps { color: #3A4A5E; font-size: 12px; }
+.pfoot { margin-top: 18px; border-top: 1px solid #C9D3DF; padding-top: 8px; font-size: 11px; color: #3A4A5E; }
+@media (max-width: 620px) { .print-sheet { padding: 20px 16px; } .print-sheet .pmark { display: none; } }
+@page { margin: 14mm; }
+@media print {
+  html, body { background: #FFFFFF none !important; color: #111A26 !important; }
+  body::before, body::after { display: none !important; }
+  .top, .rule, .foot, .print-bar, dialog { display: none !important; }
+  .wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-sheet { box-shadow: none; border-radius: 0; padding: 0; font-size: 11pt; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 </style>
 </head>
 <body>
@@ -347,7 +386,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.4.0">v1.4.0</span>
+  <span class="ver" title="Waymark, version v1.5.0">v1.5.0</span>
   <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Home</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
@@ -1577,6 +1616,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
           h('p', { class: 'dim', style: 'margin:0' }, `${(P.startingPoints(s.goal, units).find((l) => l.id === s.level) || {}).label}${s.current ? ` (${P.fmtDist(s.current.week_m, units)} a week)` : ''} · ${s.days.map((d) => WD[d]).join(', ')}${fivek ? '' : ` · long run ${WD_LONG[s.longDay]}`}`),
           h('div', { class: 'plan-tools' },
             h('button', { type: 'button', class: 'btn soft', onclick: () => openPoster(plan) }, 'Plan picture'),
+            h('button', { type: 'button', class: 'btn soft', onclick: () => { location.hash = 'print'; } }, 'Print'),
             h('button', { type: 'button', class: 'btn soft', onclick: () => openExport(plan) }, 'Watch & calendar'),
             h('button', { type: 'button', class: 'btn soft', onclick: openShare }, 'Share progress'),
             h('button', { type: 'button', class: 'btn soft', onclick: openLink }, 'Plan link'),
@@ -1870,8 +1910,43 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   }
   document.getElementById('fb-btn').addEventListener('click', openFeedback);
 
+  // ---------- the print view: a plain page for paper or a PDF ----------
+  const KIND_WORD = { easier: 'easier week', taper: 'taper', race: 'race week' };
+  function renderPrint() {
+    const s = state.settings, units = s.units, fivek = s.goal === '5k';
+    const plan = P.build(s), all = plan.weeks.flatMap((w) => w.sessions);
+    const back = () => { history.replaceState(null, '', location.pathname); render(); scrollTo(0, 0); };
+    const p = plan.paces, title = state.title || `${SHORT[s.goal]} plan`;
+    const showTicks = renderPrint.ticks !== false;
+    fill(app,
+      h('div', { class: 'print-bar' },
+        h('button', { type: 'button', class: 'btn soft', onclick: back }, '← Back to the plan'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: showTicks, onchange: (e) => { renderPrint.ticks = e.target.checked; renderPrint(); } }), 'Show the runs I’ve ticked'),
+        h('button', { type: 'button', class: 'btn', onclick: () => window.print() }, 'Print or save as PDF'),
+        h('p', { class: 'dim small', style: 'flex-basis:100%;margin:0' }, 'To make a PDF, pick “Save as PDF” as the printer in the window that opens.')),
+      h('article', { class: 'print-sheet' },
+        h('header', { class: 'ph' },
+          h('div', {}, h('p', { class: 'pk' }, 'Waymark run plan'), h('h1', {}, title),
+            h('p', {}, `${SHORT[s.goal]} · ${plan.weeks.length} weeks · ${niceDate(all[0].date)} to ${niceDate(all.at(-1).date)} · ${s.days.map((d) => WD[d]).join(', ')}${fivek ? '' : ` · long run ${WD_LONG[s.longDay]}`}`)),
+          h('div', { class: 'pmark', 'aria-hidden': 'true' }, signIcon())),
+        p && !fivek ? h('p', { class: 'ppace' }, h('b', {}, 'Paces: '), `easy ${P.fmtPace(p.easy[0], units).replace(/ a .*/, '')}–${P.fmtPace(p.easy[1], units)} · tempo ${P.fmtPace(p.tempo, units)} · hard ${P.fmtPace(p.hard, units)} · race ${P.fmtPace(p.race, units)}`) : null,
+        plan.notes.length ? h('p', { class: 'pnote' }, plan.notes.join(' ').replace(/\d{4}-\d{2}-\d{2}/g, (d) => niceDate(d))) : null,
+        plan.weeks.map((w) => h('section', { class: 'pweek' },
+          h('h2', {}, `Week ${w.number}`, h('span', {}, ` from ${niceDate(w.monday)}${KIND_WORD[w.kind] ? ` · ${KIND_WORD[w.kind]}` : ''}${fivek ? ` · ${w.title}` : ` · ${P.fmtDist(w.distance_m, units)}`}`)),
+          h('table', {}, h('tbody', {}, w.sessions.map((x) => h('tr', { class: x.type === 'race' ? 'race' : x.type === 'long' || x.type === 'b2b' ? 'long' : '' },
+            h('td', { class: 'pbox' }, h('span', { class: 'box' }, showTicks && state.ticks[x.date] ? '✓' : '')),
+            h('td', { class: 'pday' }, `${WD[(new Date(`${x.date}T12:00:00Z`).getUTCDay() + 6) % 7]} ${+x.date.slice(8)}`),
+            h('td', {}, h('b', {}, x.title), x.steps.length > 1 || x.type === 'cross' ? h('div', { class: 'psteps' }, x.type === 'cross' ? x.detail : stepsText(x.steps, units).replace(/ \([^()]*:[^()]*\)/g, '').replace(/\n/g, ' · ')) : null,
+              x.strength ? h('div', { class: 'psteps' }, '+ 15 min strength') : null),
+            h('td', { class: 'pmin' }, `${x.minutes} min`))))))),
+        h('footer', { class: 'pfoot' }, `Made at cappleby.online/waymark. Most runs are easy: you should be able to talk. General guidance, not medical advice: if anything hurts, stop and rest.`)));
+    document.title = `${title} · Waymark`;
+  }
+
   // ---------- start ----------
   function render() {
+    document.title = 'Waymark · run plans from 5K to ultra';
+    if (location.hash === '#print') { if (state) return renderPrint(); history.replaceState(null, '', location.pathname); }
     if (location.hash === '#feedback') {
       history.replaceState(null, '', location.pathname);
       render();
