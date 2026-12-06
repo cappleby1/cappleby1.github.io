@@ -1,4 +1,4 @@
-// CatOS – The Shelf
+// Cat’s Corner – shared settings (high contrast) for every page, plus the Shelf on portfolio.html
 // To add a project, add an entry to `projects`. Spine options:
 //   color: c-sky | c-mint | c-deep | c-mist | c-navy
 //   w: w1 | w2 | w3 (width)    h: h1 | h2 | h3 | h4 (height)
@@ -156,8 +156,10 @@ function setHighContrast(on) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  buildShelf();
-  pick(projects[0].id);
+  if ($('shelf-row')) {
+    buildShelf();
+    pick(projects[0].id);
+  }
 
   const hcOn = document.documentElement.classList.contains('hc');
   $('hc-toggle').setAttribute('aria-pressed', hcOn ? 'true' : 'false');

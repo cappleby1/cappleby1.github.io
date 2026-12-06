@@ -1,11 +1,12 @@
-# Catherine Appleby – CatOS
+# Cat’s Corner – Catherine Appleby
 
 > Personal portfolio of Catherine Appleby, a game and software engineer. She has a Game Engineering MSc and a Computer Science BSc from Newcastle University and now works as a software developer. She builds things end to end, from gameplay and engine work to small tools and apps.
 
-- Website: https://cappleby.online/
+- Website: https://cappleby.online/ (a home page pointing to Little Line, Waymark and the portfolio)
+- Portfolio: https://cappleby.online/portfolio.html
 - GitHub: https://github.com/cappleby1
 - Ko-fi: https://ko-fi.com/catappleby
-- Contact: use the "Say hello" form at https://cappleby.online/#contact
+- Contact: use the "Say hello" form at https://cappleby.online/portfolio.html#contact
 
 ## Projects
 
