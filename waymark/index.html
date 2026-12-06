@@ -427,7 +427,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.5.2">v1.5.2</span>
+  <span class="ver" title="Waymark, version v1.6.0">v1.6.0</span>
   <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Home</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
@@ -557,12 +557,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     marathon: { name: 'Marathon', race_m: 42195, days: [4, 6], taper: 3, pace: 380, quality: ['tempo', 'intervals'], racePace: true, levels: {
       half: { label: "Have run a half marathon", weeks: 18, long: [13, 32], vol: [30, 62] },
       weekly: { label: 'Run about {30} a week', weeks: 16, long: [14, 32], vol: [32, 62] } } },
-    '50k': { name: 'Ultra 50K', race_m: 50000, days: [4, 6], taper: 3, pace: 400, quality: ['hills', 'tempo'], b2b: true, levels: {
-      marathon: { label: 'Have run a marathon', weeks: 20, long: [18, 38], vol: [40, 78] },
-      weekly: { label: 'Run about {45} a week', weeks: 16, long: [20, 38], vol: [45, 78] } } },
-    '50mi': { name: 'Ultra 50 miles', race_m: 80467.2, days: [4, 6], taper: 3, pace: 410, quality: ['hills', 'tempo'], b2b: true, levels: {
-      '50k': { label: 'Have run a 50K, or a marathon', weeks: 24, long: [20, 50], vol: [45, 95] },
-      weekly: { label: 'Run about {55} a week', weeks: 20, long: [22, 50], vol: [55, 95] } } },
+    // ultras: the long run stops at 20 miles (32 km); a shorter run the day after (or before) adds the time on feet,
+    // rather than running anywhere near the race distance in training
+    '50k': { name: 'Ultra 50K', race_m: 50000, days: [4, 6], taper: 3, pace: 400, quality: ['hills', 'tempo'], b2b: 0.5, levels: {
+      marathon: { label: 'Have run a marathon', weeks: 20, long: [18, 32], vol: [40, 72] },
+      weekly: { label: 'Run about {45} a week', weeks: 16, long: [20, 32], vol: [45, 72] } } },
+    '50mi': { name: 'Ultra 50 miles', race_m: 80467.2, days: [4, 6], taper: 3, pace: 410, quality: ['hills', 'tempo'], b2b: 0.6, levels: {
+      '50k': { label: 'Have run a 50K, or a marathon', weeks: 24, long: [20, 32], vol: [45, 88] },
+      weekly: { label: 'Run about {55} a week', weeks: 20, long: [22, 32], vol: [55, 88] } } },
   };
   // Waymark's extra starting points. Kept apart from GOALS so Pulse's own lists stay as they are.
   const EXTRA_5K = { '2min': { label: 'Can run a minute or two', start: 1 }, '5min': { label: 'Can run about 5 minutes', start: 5 } };
@@ -719,7 +721,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   function longRun(m, w, s, p) {
     const g = GOALS[s.goal], notes = [];
     if (m >= 25000) notes.push('Practise eating and drinking as you will on race day.');
-    if (g.b2b) notes.push('Run the kind of ground your race is on, and walk the steep climbs.');
+    if (g.b2b) notes.push('Time on your feet matters more than the distance: run the kind of ground your race is on, and walk the climbs.');
     if (g.racePace && w.kind === 'build' && w.progress >= 0.4 && w.k % 2 === 0) {
       const fast = roundHalf(m * 0.25, s.units), easy = m - fast;
       return sess('long', `Long run · ${fmtDist(m, s.units)}, the last ${fmtDist(fast, s.units)} at race pace`,
@@ -745,11 +747,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     const L = u(w.long * 1000), others = dates.filter((d) => d !== longDate);
     out[longDate] = longRun(L, w, s, p);
     let left = Math.max(0, w.vol * 1000 - L);
-    // back-to-back: the day before the long run, once the plan is under way
-    const before = addDays(longDate, -1);
-    if (g.b2b && w.kind === 'build' && w.progress >= 0.25 && others.includes(before)) {
-      const m = u(L * 0.5);
-      out[before] = sess('b2b', `Back-to-back · ${fmtDist(m, s.units)} easy`, 'The day before your long run, so it starts on tired legs, like the later miles of an ultra.', [run(m, 'easy')], s, p);
+    // back-to-back: a shorter run the day after the long run (or the day before, if the day after isn't a run day),
+    // once the plan is under way: time on tired legs, like the later miles of an ultra
+    const after = addDays(longDate, 1), before = addDays(longDate, -1);
+    const pair = others.includes(after) && (!raceDate || after < raceDate) ? after : others.includes(before) ? before : null;
+    if (g.b2b && w.kind === 'build' && w.progress >= 0.25 && pair) {
+      const m = u(L * g.b2b);
+      out[pair] = sess('b2b', `Back-to-back · ${fmtDist(m, s.units)} easy`, pair === after
+        ? 'The day after your long run, on tired legs, like the later miles of an ultra. Keep it slow, and walk if you need to.'
+        : 'The day before your long run, so it starts on tired legs, like the later miles of an ultra.', [run(m, 'easy')], s, p);
       left -= m;
     }
     // quality sessions, as far from the long run as the days allow
