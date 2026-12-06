@@ -17,6 +17,15 @@ const projects = [
     // The repo is private, so no repo link. little-line/ is published by the little-line repo's release workflow.
   },
   {
+    id: 'waymark', title: 'Waymark', full: 'Waymark', kind: 'My app',
+    color: 'c-deep', w: 'w2', h: 'h4', isNew: true,
+    tags: ['Run plans', 'Run/walk timer', 'JavaScript'],
+    desc: 'Free running plans from 5K all the way to 50 miles. Pick where you’re headed and Waymark builds a gentle week-by-week plan, with an easier week every fourth and a taper before race day, plus a run/walk timer for each session. No account, and nothing leaves your device.',
+    media: { type: 'image', src: 'Images/waymark.jpg', alt: 'Waymark: a signpost with arms for 5K, 10K, half marathon, marathon and ultras, beside the plan setup' },
+    primary: 'Open Waymark', primaryHref: 'waymark/',
+    // Built from the private pulse repo, so no repo link. waymark/ is published from there.
+  },
+  {
     id: 'hand', title: 'Hand Tracking', full: 'Hand Tracking for Physiotherapy', kind: 'Undergraduate dissertation',
     color: 'c-mint', w: 'w2', h: 'h4', isNew: false,
     tags: ['Unity', 'OpenCV', 'Python'],
