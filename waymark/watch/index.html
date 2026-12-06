@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Waymark · getting your plan onto a watch</title>
-<meta name="description" content="How to copy Waymark's workout files onto a Garmin watch with its cable, on Windows or a Mac, and what to do without one.">
+<meta name="description" content="How to copy Waymark's workout files onto a Garmin watch with its cable, send a route from your door to it, and what to do without one.">
 <meta name="theme-color" content="#0B1626">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cpath%20fill%3D'%237cc4ff'%20stroke%3D'%230b1626'%20stroke-width%3D'1'%20stroke-linejoin%3D'round'%20d%3D'M1.5%209h11V3.5L23%2012l-10.5%208.5V15h-11z'%2F%3E%3C%2Fsvg%3E">
 <script>try { if (localStorage.getItem('catos-hc') === '1') document.documentElement.classList.add('hc'); } catch (e) {}</script>
@@ -138,8 +138,8 @@ p { margin: 0 0 10px; }
 .level span { color: var(--muted); font-size: 14px; }
 .level:hover { border-color: var(--label); }
 .level[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
-label.f { display: grid; gap: 6px; font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--label); }
-input[type=date], input[type=text], input[type=email], input[type=number], select, textarea { min-height: 46px; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none;
+.f { display: grid; gap: 6px; font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--label); }
+input[type=date], input[type=text], input[type=email], input[type=number], input[type=search], select, textarea { min-height: 46px; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none;
   padding: 0 14px; border-radius: 16px; border: 2px solid var(--border); background: var(--bg); color: var(--text); }
 textarea { padding: 12px 14px; resize: vertical; width: 100%; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
@@ -384,6 +384,40 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .wiz .finger { max-width: none; margin: 4px 0 34px; }
 .wiz .arm { width: 80%; }
 
+/* ---------- routes: the map sheet ---------- */
+.routes-in { max-width: 1100px; width: 100%; }
+.routes-grid { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 18px; align-items: start; }
+@media (max-width: 760px) { .routes-grid { grid-template-columns: 1fr; } .routes-grid .map-box { order: -1; height: 52vh; } }
+.route-side .label:first-child { margin-top: 0; }
+.route-side input[type=search], .route-side select { width: 100%; }
+.map-box { position: relative; height: min(70vh, 640px); border-radius: 18px; overflow: hidden; border: 2px solid var(--border); background: #0E1B2E; touch-action: none; }
+.map-canvas { display: block; cursor: crosshair; touch-action: none; }
+.map-canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.map-status { position: absolute; left: 12px; right: 64px; top: 12px; margin: 0; z-index: 2; pointer-events: none; display: none; }
+.map-status.on { display: block; width: fit-content; max-width: calc(100% - 76px); background: var(--surface); border: 2px solid var(--border); border-radius: 12px; padding: 8px 12px; font-weight: 800; }
+.map-status.bad { border-left: 5px solid var(--long); }
+.map-zoom { position: absolute; right: 10px; top: 10px; z-index: 2; display: grid; gap: 6px; }
+.map-zoom button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); color: var(--text); font-size: 24px; font-weight: 900; cursor: pointer; }
+.map-credit { position: absolute; right: 8px; bottom: 6px; margin: 0; z-index: 2; font-size: 11px; color: var(--muted); background: rgba(11,22,38,.8); padding: 2px 8px; border-radius: 8px; }
+.map-credit a { color: var(--muted); }
+.search-results { display: grid; gap: 6px; margin-top: 8px; }
+.place { text-align: left; border: 2px solid var(--border); background: var(--surface); color: var(--text); border-radius: 12px; padding: 8px 12px; cursor: pointer; min-height: 44px; }
+.place b { display: block; }
+.place span { color: var(--muted); font-size: 13px; }
+.place:hover { border-color: var(--accent); }
+.loops { display: grid; gap: 8px; }
+.loop { border: 2px solid var(--border); border-radius: 14px; padding: 6px 10px 2px; }
+.loop.on { border-color: var(--accent); }
+.loop-pick { display: grid; grid-template-columns: 16px 1fr; column-gap: 10px; align-items: center; text-align: left; background: none; border: 0; color: var(--text); cursor: pointer; padding: 4px 0; width: 100%; min-height: 44px; }
+.loop-pick i { width: 16px; height: 16px; border-radius: 5px; grid-row: span 2; }
+.loop-pick span { grid-column: 2; color: var(--muted); font-size: 13px; }
+.hc .map-status.on, .hc .map-zoom button, .hc .place, .hc .loop { border-color: #FFFFFF; }
+
+/* a time as hours, minutes and seconds boxes */
+.clock { display: flex; gap: 8px; flex-wrap: wrap; }
+.clock-part { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--muted); text-transform: none; letter-spacing: 0; font-size: 15px; }
+.clock-part input { width: 72px; text-align: center; }
+
 </style>
 </head>
 <body>
@@ -392,7 +426,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.5.1">v1.5.1</span>
+  <span class="ver" title="Waymark, version v1.5.2">v1.5.2</span>
   <a class="top-btn" href="../" title="Back to your plan">&larr;<span class="t">&nbsp;Your plan</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
@@ -447,6 +481,24 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       <p class="dim small">Not there? Restart the watch. A few older models want the files in <b>GARMIN › Workouts</b> instead of NewFiles.</p></div>
     </li>
   </ol>
+
+  <div id="routes" hidden><!-- shown once the map is live -->
+  <h2 class="label">A route from your door</h2>
+  <ol class="howto">
+    <li class="card">
+      <svg class="pic" viewBox="0 0 200 120" aria-hidden="true"><rect x="16" y="12" width="168" height="96" rx="12" fill="#0E1B2E" stroke="#213759" stroke-width="4"/><path d="M40 90 C 60 40, 110 30, 150 50 S 150 100, 100 96 S 50 96, 40 90" stroke="#7CC4FF" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="150" cy="50" r="9" fill="#7CC4FF" stroke="#0B1626" stroke-width="2"/><path d="M146 46l7 4-7 4" stroke="#0B1626" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="37" y="66" width="5" height="24" fill="#C79A5B"/><circle cx="40" cy="62" r="9" fill="#7CC4FF" stroke="#0B1626" stroke-width="2"/></svg>
+      <div><h3>Pick a loop</h3>
+      <p>On your plan, tap <b>Routes</b> (or <b>Routes from your door</b> under a run). Find your town, tap the map where you start, and choose one of three loops of the right length. Tap <b>Route file (.gpx)</b>.</p>
+      <p class="dim small">Where you start stays on your device. Waymark never asks your phone or computer where you are.</p></div>
+    </li>
+    <li class="card">
+      <svg class="pic" viewBox="0 0 200 120" aria-hidden="true"><rect x="30" y="14" width="140" height="80" rx="12" fill="#11203A" stroke="#213759" stroke-width="4"/><rect x="52" y="34" width="96" height="24" rx="12" fill="#7CC4FF"/><text x="100" y="51" text-anchor="middle" font-size="12" font-weight="900" fill="#0B1626" font-family="Nunito, sans-serif">Import</text><text x="100" y="80" text-anchor="middle" font-size="11" font-weight="800" fill="#A6BBD6" font-family="Nunito, sans-serif">loop-1.gpx</text></svg>
+      <div><h3>Send it to your watch</h3>
+      <p><b>Garmin:</b> on connect.garmin.com, open <b>Training &amp; Planning › Courses</b>, choose <b>Import</b>, pick the file and save it as a running course. Then <b>Send to Device</b>. On the watch, find it under <b>Navigation › Courses</b>.</p>
+      <p><b>Strava or Komoot:</b> both import GPX files as routes, and sync them to their watches.</p></div>
+    </li>
+  </ol>
+  </div>
 
   <div class="card guide-note">
     <h3>Why not send them through Garmin Connect?</h3>
