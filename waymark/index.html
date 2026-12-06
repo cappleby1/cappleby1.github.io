@@ -284,6 +284,26 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .timer .hint { text-align: center; font-size: 13px; color: var(--label); margin: 0; }
 .timer .fin { font-size: clamp(34px, 9vw, 52px); font-weight: 900; line-height: 1.1; margin: 0; }
 
+/* the plan picture, full screen to save */
+.poster-in { grid-template-rows: auto 1fr auto; height: 100%; }
+.poster-scroll { overflow: auto; border-radius: 18px; border: 2px solid var(--border); background: var(--bg); min-height: 0; }
+.poster-scroll img { display: block; width: 100%; height: auto; -webkit-touch-callout: default; }
+.dlg select { flex: 1; }
+
+/* the watch help page */
+.guide h2.label { margin-top: 40px; font-size: 14px; }
+.howto { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step; }
+.howto li { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; align-items: center; counter-increment: step; }
+.howto h3, .cards3 h3, .guide-note h3 { margin: 0 0 8px; font-size: 20px; font-weight: 900; }
+.howto h3::before { content: counter(step); display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: 10px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); font-size: 17px; vertical-align: 2px; }
+.howto p:last-child, .cards3 p:last-child, .guide-note p:last-child { margin-bottom: 0; }
+.pic { width: 100%; height: auto; }
+.guide-note { margin-top: 18px; box-shadow: -6px 0 0 var(--long); }
+.cards3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.cards3 .card { box-shadow: none; }
+@media (max-width: 640px) { .howto li { grid-template-columns: 1fr; } .pic { max-width: 220px; } }
+
 /* ---------- footer, as on the site ---------- */
 .foot { margin-top: 56px; padding-top: 22px; padding-bottom: max(30px, env(safe-area-inset-bottom)); border-top: 3px solid var(--border); color: var(--label); font-size: 15px; font-weight: 700; }
 .foot p { max-width: 72ch; }
@@ -313,8 +333,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.1.2">v1.1.2</span>
-  <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Shelf</span></a>
+  <span class="ver" title="Waymark, version v1.2.0">v1.2.0</span>
+  <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Home</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M16 8h2a3 3 0 0 1 0 6h-2"/><path d="M9.5 14.4l-2.4-2.3a1.5 1.5 0 0 1 2.4-1.9 1.5 1.5 0 0 1 2.4 1.9z" fill="#FF5E5B" stroke="none"/></svg>
@@ -819,6 +839,169 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 </script>
 <script>
+// Waymark's files: Garmin workout files (.fit), a zip to carry a week of them, and a calendar file (.ics).
+// All made in the browser from the plan; nothing is sent anywhere. Kept apart from the page so node can test them.
+//
+// A workout's steps are the timer's segments (waymark/timer.js), so the watch runs exactly what the timer runs:
+// every rep written out, and no walk after the last one.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.WaymarkExport = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const utf8 = (s) => new TextEncoder().encode(s);
+
+  // ---------- FIT, Garmin's file format: a 14-byte header, definition and data records, a CRC ----------
+  const CRC16 = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400];
+  function crc16(bytes, crc = 0) {
+    for (const b of bytes) {
+      let t = CRC16[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ CRC16[b & 0xF];
+      t = CRC16[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ CRC16[(b >> 4) & 0xF];
+    }
+    return crc;
+  }
+  // base types: [id, size]
+  const ENUM = [0x00, 1], UINT16 = [0x84, 2], UINT32 = [0x86, 4], UINT32Z = [0x8C, 4], STR = (n) => [0x07, n];
+  const NONE = { 0x00: 0xFF, 0x84: 0xFFFF, 0x86: 0xFFFFFFFF, 0x8C: 0 };
+  const FIT_EPOCH = Date.UTC(1989, 11, 31) / 1000;
+
+  class Writer {
+    constructor() { this.parts = []; this.n = 0; }
+    push(arr) { this.parts.push(Uint8Array.from(arr)); this.n += arr.length; }
+    bytes() { const out = new Uint8Array(this.n); let o = 0; for (const p of this.parts) { out.set(p, o); o += p.length; } return out; }
+  }
+  // message: {local, global, fields: [[num, type, value]]}; strings are cut to fit (on a character boundary) and padded
+  function define(w, local, global, fields) {
+    const rec = [0x40 | local, 0, 0, global & 0xFF, global >> 8, fields.length];
+    for (const [num, [type, size]] of fields) rec.push(num, size, type);
+    w.push(rec);
+  }
+  function data(w, local, fields) {
+    const rec = [local];
+    for (const [, [type, size], value] of fields) {
+      if (type === 0x07) {
+        let text = String(value || ''), b = utf8(text);
+        while (b.length > size - 1) { text = [...text].slice(0, -1).join(''); b = utf8(text); }
+        for (let i = 0; i < size; i++) rec.push(i < b.length ? b[i] : 0);
+        continue;
+      }
+      const v = value == null ? NONE[type] : value >>> 0;
+      for (let i = 0; i < size; i++) rec.push((v / 2 ** (8 * i)) & 0xFF);
+    }
+    w.push(rec);
+  }
+  function message(w, local, global, fields) { define(w, local, global, fields); data(w, local, fields); }
+
+  // WktStepDuration: time 0 (ms), distance 1 (cm), open 5. WktStepTarget: speed 0, open 2. Intensity: active 0,
+  // warmup 2, cooldown 3, recovery 4.
+  const INTENSITY = { warmup: 2, cooldown: 3 };
+  // speed range in m/s ×1000 for a step, from the plan's paces (seconds per km); none without paces
+  function speedRange(seg, paces) {
+    if (!paces || seg.group === 'walk' || seg.effort === 'walk') return null;
+    let fast, slow;
+    if (seg.effort === 'tempo' || seg.effort === 'race') { fast = paces.tempo - 8; slow = paces.tempo + 8; }
+    else if (seg.effort === 'hard') { fast = paces.hard - 8; slow = paces.hard + 8; }
+    else if (['easy', 'long'].includes(seg.effort)) { fast = paces.easy[0]; slow = paces.easy[1] + 30; }
+    else return null;
+    return [Math.round(1e6 / slow), Math.round(1e6 / fast)];
+  }
+  // name: the workout's name on the watch (kept short: watches show about 15 characters); segs from timer.segments
+  function fitWorkout(name, segs, { paces = null, created = new Date() } = {}) {
+    if (!segs.length) throw new Error('a workout needs at least one step');
+    const w = new Writer();
+    message(w, 0, 0, [[0, ENUM, 5], [1, UINT16, 255], [2, UINT16, 0], [3, UINT32Z, 1], [4, UINT32, Math.round(created.getTime() / 1000 - FIT_EPOCH)]]);
+    message(w, 1, 26, [[4, ENUM, 1], [11, ENUM, 0], [6, UINT16, segs.length], [8, STR(16), name]]);
+    const stepFields = (i, s) => {
+      const range = speedRange(s, paces);
+      const label = `${s.name}${s.rep ? ` ${s.rep.replace(' of ', '/')}` : ''}`;
+      return [[254, UINT16, i], [0, STR(16), label],
+        [1, ENUM, s.secs != null ? 0 : 1], [2, UINT32, s.secs != null ? Math.round(s.secs * 1000) : Math.round(s.m * 100)],
+        [3, ENUM, range ? 0 : 2], [4, UINT32, range ? 0 : null], [5, UINT32, range ? range[0] : null], [6, UINT32, range ? range[1] : null],
+        [7, ENUM, INTENSITY[s.kind] ?? (s.group === 'walk' ? 4 : 0)], [8, STR(48), s.note || '']];
+    };
+    define(w, 2, 27, stepFields(0, segs[0]));
+    segs.forEach((s, i) => data(w, 2, stepFields(i, s)));
+    const body = w.bytes();
+    const head = new Uint8Array(14);
+    const dv = new DataView(head.buffer);
+    head[0] = 14; head[1] = 0x20; dv.setUint16(2, 2140, true); dv.setUint32(4, body.length, true);
+    head.set(utf8('.FIT'), 8); dv.setUint16(12, crc16(head.subarray(0, 12)), true);
+    const out = new Uint8Array(14 + body.length + 2);
+    out.set(head); out.set(body, 14);
+    new DataView(out.buffer).setUint16(14 + body.length, crc16(out.subarray(0, 14 + body.length)), true);
+    return out;
+  }
+
+  // ---------- zip, stored (no compression: .fit files are tiny) ----------
+  let CRC32;
+  function crc32(bytes) {
+    if (!CRC32) { CRC32 = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC32[n] = c >>> 0; } }
+    let c = 0xFFFFFFFF;
+    for (const b of bytes) c = CRC32[(c ^ b) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  // files: [{name, bytes}]; names are plain ASCII
+  function zip(files, when = new Date()) {
+    const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1);
+    const date = ((when.getFullYear() - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate();
+    const chunks = [], central = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = utf8(f.name), crc = crc32(f.bytes), n = f.bytes.length;
+      const local = new Uint8Array(30 + name.length), lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(10, time, true); lv.setUint16(12, date, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, n, true); lv.setUint32(22, n, true); lv.setUint16(26, name.length, true);
+      local.set(name, 30);
+      const cen = new Uint8Array(46 + name.length), cv = new DataView(cen.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(12, time, true); cv.setUint16(14, date, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, n, true); cv.setUint32(24, n, true); cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+      cen.set(name, 46);
+      chunks.push(local, f.bytes); central.push(cen);
+      offset += local.length + n;
+    }
+    const cenSize = central.reduce((a, c) => a + c.length, 0);
+    const end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cenSize, true); ev.setUint32(16, offset, true);
+    const all = [...chunks, ...central, end], out = new Uint8Array(all.reduce((a, c) => a + c.length, 0));
+    let o = 0; for (const c of all) { out.set(c, o); o += c.length; }
+    return out;
+  }
+
+  // ---------- calendar (.ics): every run as an all-day event ----------
+  const icsText = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  // lines longer than 75 bytes are folded, never inside a character
+  function fold(line) {
+    const out = [];
+    let cur = '', bytes = 0;
+    for (const ch of line) {
+      const n = utf8(ch).length;
+      if (bytes + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
+      cur += ch; bytes += n;
+    }
+    out.push(cur);
+    return out.join('\r\n ');
+  }
+  const ymd = (d) => d.replace(/-/g, '');
+  const nextDay = (d) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  // events: [{date, title, description}]; name: the calendar's name; id: makes the event ids, so a fresh file replaces
+  function ics(name, id, events, now = new Date()) {
+    const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Catherine Appleby//Waymark//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(name)}`];
+    for (const e of events) {
+      lines.push('BEGIN:VEVENT', `UID:waymark-${id}-${ymd(e.date)}@cappleby.online`, `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${ymd(e.date)}`, `DTEND;VALUE=DATE:${ymd(nextDay(e.date))}`,
+        `SUMMARY:${icsText(e.title)}`, `DESCRIPTION:${icsText(e.description || '')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    return lines.map(fold).join('\r\n') + '\r\n';
+  }
+
+  return { fitWorkout, crc16, zip, crc32, ics, fold, speedRange };
+});
+
+</script>
+<script>
 // Waymark: run plans from 5K to 50 miles, made in the browser by plans.js (the same engine Pulse uses).
 // Everything stays in this browser's storage; nothing is sent anywhere. A plan link carries only the settings.
 {
@@ -1065,7 +1248,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       w.sessions.map((x) => h('div', { class: 'sess st-' + status(x) },
         h('div', { class: 'day' }, dayName(x.date), h('small', {}, `${+x.date.slice(8)} ${MONTHS[+x.date.slice(5, 7) - 1]}`)),
         h('details', {}, h('summary', {}, x.title), h('div', { class: 'meta' }, x.detail ? h('p', {}, x.detail) : null, `About ${x.minutes} minutes.`, stepList(x.steps, fivek, units),
-          h('button', { type: 'button', class: 'link', onclick: () => openTimer(x, plan) }, 'Run this with the timer'))),
+          h('div', { class: 'row', style: 'gap:4px 16px' }, h('button', { type: 'button', class: 'link', onclick: () => openTimer(x, plan) }, 'Run this with the timer'),
+            h('button', { type: 'button', class: 'link', onclick: () => saveFit([x], plan) }, 'Watch file (.fit)')))),
         tick(x))),
       cur === w && w.kind !== 'race' ? h('div', { class: 'week-actions' }, h('button', { type: 'button', class: 'link', onclick: () => {
         const nextSt = { ...s, repeats: [...s.repeats, w.pos] };
@@ -1079,7 +1263,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         h('div', {}, h('p', { class: 'kicker' }, 'Your plan'), h('h1', {}, s.race ? `${SHORT[s.goal]} · ${niceDate(race.date)}` : `${SHORT[s.goal]}`),
           h('p', { class: 'dim', style: 'margin:0' }, `${(P.levels(s.goal, units).find((l) => l.id === s.level) || {}).label} · ${s.days.map((d) => WD[d]).join(', ')}${fivek ? '' : ` · long run ${WD_LONG[s.longDay]}`}`),
           h('div', { class: 'plan-tools' },
-            h('button', { type: 'button', class: 'btn soft', onclick: openShare }, 'Share'),
+            h('button', { type: 'button', class: 'btn soft', onclick: () => openPoster(plan) }, 'Plan picture'),
+            h('button', { type: 'button', class: 'btn soft', onclick: () => openExport(plan) }, 'Watch & calendar'),
+            h('button', { type: 'button', class: 'btn soft', onclick: openShare }, 'Share progress'),
             h('button', { type: 'button', class: 'btn soft', onclick: openLink }, 'Plan link'),
             h('button', { type: 'button', class: 'btn soft', onclick: startOver }, 'New plan'))),
         h('div', { style: 'min-width:min(100%,260px)' }, h('div', { class: 'dim small' }, `${done} of ${all.length} runs ticked off`),
@@ -1184,6 +1370,122 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         Object.assign(pick, { goal: s.goal, level: s.level, units: s.units, days: new Set(s.days), longDay: s.longDay ?? 6, race: '', recentT: '' });
         state = null; save(); dlg.close(); render();
       } }, 'Clear it'), h('button', { type: 'button', class: 'btn soft', onclick: () => dlg.close() }, 'Keep it')));
+  }
+
+  // ---------- files: the plan picture, Garmin workouts and a calendar, all made here ----------
+  const X = window.WaymarkExport;
+  const TYPE_SHORT = { runwalk: 'RunWalk', easy: 'Easy', long: 'Long', tempo: 'Tempo', intervals: 'Reps', hills: 'Hills', strides: 'Strides', b2b: 'B2B', race: 'Race' };
+  const weekOf = (plan, x) => plan.weeks.find((w) => w.sessions.includes(x));
+  // "W03 Tue Tempo": sorts in order on the watch and fits its 15 characters
+  const fitName = (plan, x) => `W${String(weekOf(plan, x).number).padStart(2, '0')} ${dayName(x.date)} ${TYPE_SHORT[x.type] || 'Run'}`;
+  function download(name, data, type) {
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+    const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  const fitFile = (x, plan) => ({ name: `${fitName(plan, x).replace(/ /g, '-')}.fit`, bytes: X.fitWorkout(fitName(plan, x), T.segments(x.steps, state.settings.goal === '5k'), { paces: plan.paces }) });
+  function saveFit(sessions, plan, zipName) {
+    const files = sessions.map((x) => fitFile(x, plan));
+    if (files.length === 1 && !zipName) download(files[0].name, files[0].bytes, 'application/vnd.ant.fit');
+    else download(zipName, X.zip(files), 'application/zip');
+  }
+  function stepsText(steps, units) {
+    return steps.map((st) => {
+      const amt = (x) => (x.m ? P.fmtDist(x.m, units) : mins(x.secs));
+      if (st.kind === 'repeat') return `${st.reps} × (${st.steps.map((x) => `${amt(x)} ${x.kind === 'walk' ? (x.effort === 'walk' ? 'walk' : 'jog') : 'run'}`).join(', ')})`;
+      return `${stepLine(st, units)}${st.note ? ` (${st.note})` : ''}`;
+    }).join('\n');
+  }
+  function saveCalendar(plan) {
+    const s = state.settings;
+    const events = plan.weeks.flatMap((w) => w.sessions.map((x) => ({ date: x.date, title: `${x.title} (Waymark)`,
+      description: `${x.detail ? `${x.detail}\n\n` : ''}${stepsText(x.steps, s.units)}\n\nAbout ${x.minutes} minutes. Week ${w.number} of ${plan.weeks.length}.` })));
+    download(`waymark-${s.goal}.ics`, X.ics(`Waymark: ${SHORT[s.goal]}`, `${s.goal}-${s.start}`, events), 'text/calendar');
+  }
+  function openExport(plan) {
+    const s = state.settings, t = today();
+    const cur = plan.weeks.findIndex((w) => w.monday <= t && t < P.addDays(w.monday, 7));
+    const sel = h('select', { 'aria-label': 'Which week' }, plan.weeks.map((w, i) => h('option', { value: String(i), selected: i === Math.max(0, cur) },
+      `Week ${w.number} · from ${niceDate(w.monday).replace(/^\w+ /, '')}${i === cur ? ' (this week)' : ''}`)), h('option', { value: 'all' }, 'Every week'));
+    const note = h('p', { class: 'dim small', role: 'status' });
+    openDialog('Watch & calendar',
+      h('p', { class: 'label', style: 'margin:0 0 8px' }, 'Workouts for a Garmin'),
+      h('p', {}, 'Each run as a workout file: copy them onto the watch with its cable and they appear under Workouts, with every step.'),
+      h('div', { class: 'copyrow' }, sel, h('button', { type: 'button', class: 'btn', onclick: () => {
+        const all = sel.value === 'all', weeks = all ? plan.weeks : [plan.weeks[+sel.value]];
+        saveFit(weeks.flatMap((w) => w.sessions), plan, all ? `waymark-${s.goal}-all-weeks.zip` : `waymark-${s.goal}-week-${weeks[0].number}.zip`);
+        note.textContent = all ? 'Saved. A few weeks at a time is kinder to the watch’s storage.' : 'Saved.';
+      } }, 'Save')),
+      note,
+      h('p', { class: 'small' }, h('a', { href: 'watch/' }, 'How to copy them onto your watch →')),
+      h('p', { class: 'label', style: 'margin:22px 0 8px' }, 'Your calendar'),
+      h('p', {}, 'Every run as an all-day event with its steps, for Apple, Google or Outlook calendars. If your plan changes, save it again and remove the old events.'),
+      h('button', { type: 'button', class: 'btn soft', onclick: () => saveCalendar(plan) }, 'Save calendar file (.ics)'));
+  }
+
+  // the plan picture: every week and run, to save to a phone's photos. Plan only: never ticks or times.
+  async function drawPoster(plan) {
+    if (document.fonts) await document.fonts.ready;
+    const s = state.settings, fivek = s.goal === '5k', all = plan.weeks.flatMap((w) => w.sessions), race = all.at(-1);
+    const W = 1080, PAD = 64, LINE = 46;
+    const COL = { run: '#7CC4FF', walk: '#6F88A8', easy: '#7CC4FF', hard: '#3F8FCC', long: '#F2C46D', race: '#FF8A80' };
+    const blockH = (w) => 96 + w.sessions.length * LINE + 22;
+    const H = 380 + plan.weeks.reduce((a, w) => a + blockH(w) + 18, 0) + 90;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), F = (wt, px) => `${wt} ${px}px Nunito, system-ui, sans-serif`;
+    const rr = (x, y, w, hh, r, c) => { g.beginPath(); g.roundRect(x, y, w, hh, r); g.fillStyle = c; g.fill(); };
+    const text = (t, x, y, font, color, maxW) => { g.font = font; g.fillStyle = color; let v = t; while (maxW && g.measureText(v).width > maxW && v.length > 1) v = v.slice(0, -2) + '…'; g.fillText(v, x, y); };
+    rr(0, 0, W, H, 0, '#0B1626');
+    // the sign board
+    g.fillStyle = '#7CC4FF'; g.beginPath(); g.moveTo(PAD, 56); g.lineTo(W - PAD - 54, 56); g.lineTo(W - PAD, 126); g.lineTo(W - PAD - 54, 196); g.lineTo(PAD, 196); g.closePath(); g.fill();
+    text(s.race ? `${SHORT[s.goal]} · race day` : `${SHORT[s.goal]} plan`, PAD + 34, 148, F(900, 62), '#0B1626', W - 2 * PAD - 120);
+    text(`${plan.weeks.length} weeks · ${niceDate(all[0].date)} to ${niceDate(race.date)}${s.race ? ` · race ${longDate(race.date)}` : ''}`, PAD, 252, F(800, 30), '#EEF3FA', W - 2 * PAD);
+    text(`${s.days.map((d) => WD[d]).join(', ')}${fivek ? '' : ` · long run ${WD_LONG[s.longDay]}`} · ${s.units === 'mi' ? 'miles' : 'kilometres'}`, PAD, 296, F(700, 26), '#A6BBD6', W - 2 * PAD);
+    let lx = PAD;
+    for (const [k, l] of fivek ? [['run', 'run'], ['walk', 'walk']] : [['easy', 'easy'], ['hard', 'tempo, intervals, hills'], ['long', 'long run'], ['race', 'race']]) {
+      rr(lx, 326, 26, 16, 5, COL[k]); text(l, lx + 36, 342, F(700, 22), '#A6BBD6'); g.font = F(700, 22); lx += 36 + g.measureText(l).width + 30;
+    }
+    let y = 380;
+    for (const w of plan.weeks) {
+      const bh = blockH(w), isRace = w.kind === 'race';
+      rr(PAD, y, W - 2 * PAD, bh, 28, '#11203A');
+      rr(PAD, y, 8, bh, 4, isRace ? '#FF8A80' : w.kind === 'easier' ? '#3F8FCC' : '#7CC4FF');
+      // the week's waymark disc
+      g.beginPath(); g.arc(PAD + 62, y + 58, 30, 0, 7); g.fillStyle = '#EEF3FA'; g.fill();
+      g.textAlign = 'center'; text(String(w.number), PAD + 62, y + 70, F(900, 30), '#0B1626'); g.textAlign = 'left';
+      const tag = isRace ? 'race week' : w.repeat ? 'again' : w.kind === 'easier' ? 'easier week' : w.kind === 'taper' ? 'taper' : '';
+      text(`Week ${w.number}`, PAD + 120, y + 52, F(900, 32), '#EEF3FA');
+      g.font = F(900, 32); const tw = g.measureText(`Week ${w.number}`).width;
+      text(`from ${niceDate(w.monday).replace(/^\w+ /, '')}${tag ? ` · ${tag}` : ''}`, PAD + 136 + tw, y + 52, F(700, 24), isRace ? '#FF8A80' : '#A6BBD6');
+      text(fivek ? w.title : isRace ? `Race week · ${P.GOALS[s.goal].name}` : `${w.sessions.length} runs · ${P.fmtDist(w.distance_m, s.units)} · longest ${P.fmtDist(w.long_m, s.units)}`, PAD + 120, y + 86, F(700, 22), '#6F88A8', W - 2 * PAD - 150);
+      let sy = y + 96;
+      for (const x of w.sessions) {
+        const k = fivek ? 'run' : GROUP[x.type] || 'easy';
+        rr(PAD + 120, sy + 18, 16, 16, 5, COL[k]);
+        text(`${dayName(x.date)} ${+x.date.slice(8)}`, PAD + 150, sy + 33, F(800, 24), '#A6BBD6');
+        text(x.title, PAD + 262, sy + 33, F(800, 26), x.type === 'race' ? '#FF8A80' : x.type === 'long' || x.type === 'b2b' ? '#F2C46D' : '#EEF3FA', W - 2 * PAD - 290);
+        sy += LINE;
+      }
+      y += bh + 18;
+    }
+    text('Made with Waymark · cappleby.online/waymark', PAD, H - 40, F(800, 24), '#6F88A8');
+    return cv;
+  }
+  async function openPoster(plan) {
+    const cv = await drawPoster(plan);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const url = URL.createObjectURL(blob), name = `waymark-${state.settings.goal}-plan.png`;
+    const file = new File([blob], name, { type: 'image/png' });
+    const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+    fill(tdlg, h('div', { class: 'timer-in poster-in' },
+      h('div', { class: 'timer-top' }, h('div', { class: 't' }, h('b', {}, 'Your plan picture'), h('span', {}, 'On a phone, press and hold it to save it to your photos.')),
+        xBtn('Close', () => tdlg.close())),
+      h('div', { class: 'poster-scroll' }, h('img', { src: url, alt: `Your ${SHORT[state.settings.goal]} plan, week by week` })),
+      h('div', { class: 'row', style: 'justify-content:center' },
+        h('button', { type: 'button', class: 'btn', onclick: () => download(name, blob) }, 'Save picture'),
+        canShare ? h('button', { type: 'button', class: 'btn soft', onclick: async () => { try { await navigator.share({ files: [file] }); } catch (e) { /* closed */ } } }, 'Share…') : null)));
+    tdlg.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+    if (tdlg.showModal) tdlg.showModal(); else tdlg.setAttribute('open', '');
   }
 
   // ---------- the run timer ----------
@@ -1429,6 +1731,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
   // ---------- start ----------
   function render() {
+    if (location.hash === '#feedback') {
+      history.replaceState(null, '', location.pathname);
+      render();
+      openFeedback();
+      return;
+    }
     const shared = fromLink();
     if (shared) {
       Object.assign(pick, { goal: shared.goal, level: shared.level, units: shared.units, days: new Set(shared.days), longDay: shared.longDay ?? 6,
