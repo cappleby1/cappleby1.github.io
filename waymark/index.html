@@ -63,6 +63,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .settings { position: relative; }
 .settings .top-btn { width: 38px; padding: 0; justify-content: center; }
 .settings-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 10; padding: 16px; display: grid; gap: 12px; white-space: nowrap;
+  width: max-content; max-width: calc(100vw - 32px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .35), -6px 0 0 var(--accent); }
 .rule { height: 3px; background: var(--border); }
 @media (max-width: 720px) {
@@ -312,7 +313,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.1.0">v1.1.0</span>
+  <span class="ver" title="Waymark, version v1.1.1">v1.1.1</span>
   <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Shelf</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
