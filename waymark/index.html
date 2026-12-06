@@ -139,8 +139,8 @@ p { margin: 0 0 10px; }
 .level span { color: var(--muted); font-size: 14px; }
 .level:hover { border-color: var(--label); }
 .level[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
-label.f { display: grid; gap: 6px; font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--label); }
-input[type=date], input[type=text], input[type=email], input[type=number], select, textarea { min-height: 46px; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none;
+.f { display: grid; gap: 6px; font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--label); }
+input[type=date], input[type=text], input[type=email], input[type=number], input[type=search], select, textarea { min-height: 46px; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none;
   padding: 0 14px; border-radius: 16px; border: 2px solid var(--border); background: var(--bg); color: var(--text); }
 textarea { padding: 12px 14px; resize: vertical; width: 100%; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
@@ -385,6 +385,40 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .wiz .finger { max-width: none; margin: 4px 0 34px; }
 .wiz .arm { width: 80%; }
 
+/* ---------- routes: the map sheet ---------- */
+.routes-in { max-width: 1100px; width: 100%; }
+.routes-grid { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 18px; align-items: start; }
+@media (max-width: 760px) { .routes-grid { grid-template-columns: 1fr; } .routes-grid .map-box { order: -1; height: 52vh; } }
+.route-side .label:first-child { margin-top: 0; }
+.route-side input[type=search], .route-side select { width: 100%; }
+.map-box { position: relative; height: min(70vh, 640px); border-radius: 18px; overflow: hidden; border: 2px solid var(--border); background: #0E1B2E; touch-action: none; }
+.map-canvas { display: block; cursor: crosshair; touch-action: none; }
+.map-canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.map-status { position: absolute; left: 12px; right: 64px; top: 12px; margin: 0; z-index: 2; pointer-events: none; display: none; }
+.map-status.on { display: block; width: fit-content; max-width: calc(100% - 76px); background: var(--surface); border: 2px solid var(--border); border-radius: 12px; padding: 8px 12px; font-weight: 800; }
+.map-status.bad { border-left: 5px solid var(--long); }
+.map-zoom { position: absolute; right: 10px; top: 10px; z-index: 2; display: grid; gap: 6px; }
+.map-zoom button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); color: var(--text); font-size: 24px; font-weight: 900; cursor: pointer; }
+.map-credit { position: absolute; right: 8px; bottom: 6px; margin: 0; z-index: 2; font-size: 11px; color: var(--muted); background: rgba(11,22,38,.8); padding: 2px 8px; border-radius: 8px; }
+.map-credit a { color: var(--muted); }
+.search-results { display: grid; gap: 6px; margin-top: 8px; }
+.place { text-align: left; border: 2px solid var(--border); background: var(--surface); color: var(--text); border-radius: 12px; padding: 8px 12px; cursor: pointer; min-height: 44px; }
+.place b { display: block; }
+.place span { color: var(--muted); font-size: 13px; }
+.place:hover { border-color: var(--accent); }
+.loops { display: grid; gap: 8px; }
+.loop { border: 2px solid var(--border); border-radius: 14px; padding: 6px 10px 2px; }
+.loop.on { border-color: var(--accent); }
+.loop-pick { display: grid; grid-template-columns: 16px 1fr; column-gap: 10px; align-items: center; text-align: left; background: none; border: 0; color: var(--text); cursor: pointer; padding: 4px 0; width: 100%; min-height: 44px; }
+.loop-pick i { width: 16px; height: 16px; border-radius: 5px; grid-row: span 2; }
+.loop-pick span { grid-column: 2; color: var(--muted); font-size: 13px; }
+.hc .map-status.on, .hc .map-zoom button, .hc .place, .hc .loop { border-color: #FFFFFF; }
+
+/* a time as hours, minutes and seconds boxes */
+.clock { display: flex; gap: 8px; flex-wrap: wrap; }
+.clock-part { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--muted); text-transform: none; letter-spacing: 0; font-size: 15px; }
+.clock-part input { width: 72px; text-align: center; }
+
 </style>
 </head>
 <body>
@@ -393,7 +427,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.5.1">v1.5.1</span>
+  <span class="ver" title="Waymark, version v1.5.2">v1.5.2</span>
   <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Home</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
@@ -1160,6 +1194,523 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 </script>
 <script>
+// Waymark's loops from your door: Pulse's loop-maker (app/routing.py), rewritten to run in the browser on the map
+// squares made by scripts/build-squares.py. The start point never leaves the browser: the page fetches the squares
+// around it from cappleby.online and works the loops out here.
+//
+// A loop is start → A → B → start, A and B on a triangle sized so the loop comes out near the distance wanted; a
+// road used on the way out costs more on the way back, so loops don't just double back.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.WaymarkRoutes = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const KINDS = ['path', 'steps', 'street', 'minor', 'major', 'fast', 'water', 'waterline', 'coast', 'rail', 'green'];
+  const SQ_LAT = 45000, SQ_LON = 75000;   // millionths of a degree
+  const COST = { path: 0.8, steps: 1.6, street: 1.0, minor: 1.35, major: 2.2, fast: 4.0 };
+  const MIN_COST = 0.8;
+  const REUSE = 4.0, GRID = 250, TOLERANCE = 0.08;
+  const M_LAT = 110540, M_LON_EQ = 111320;
+
+  // ---------- squares ----------
+  const squareOf = (lat, lon) => [Math.floor((lat * 1e6) / SQ_LAT), Math.floor((lon * 1e6) / SQ_LON)];
+  // the squares a loop of distance_m from (lat, lon) could reach
+  function squaresFor(lat, lon, distanceM) {
+    const reach = distanceM / 3 + 1500;
+    const dLat = (reach / M_LAT) * 1e6, dLon = (reach / (M_LON_EQ * Math.cos((lat * Math.PI) / 180))) * 1e6;
+    const out = [];
+    for (let r = Math.floor((lat * 1e6 - dLat) / SQ_LAT); r <= Math.floor((lat * 1e6 + dLat) / SQ_LAT); r++)
+      for (let c = Math.floor((lon * 1e6 - dLon) / SQ_LON); c <= Math.floor((lon * 1e6 + dLon) / SQ_LON); c++) out.push(`${r}_${c}`);
+    return out;
+  }
+  // one square's bytes → {row, col, ways: [[kind, routable, [lat, lon, lat, lon, ...] in millionths]]}
+  function decode(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (b[0] !== 87 || b[1] !== 77 || b[2] !== 83 || b[3] !== 49) throw new Error('not a Waymark map square');
+    let i = 4;
+    const uv = () => { let n = 0, s = 1, x; do { x = b[i++]; n += (x & 0x7f) * s; s *= 128; } while (x & 0x80); return n; };
+    const sv = () => { const n = uv(); return n % 2 ? -(n + 1) / 2 : n / 2; };
+    const row = sv(), col = sv(), count = uv(), ways = [];
+    for (let w = 0; w < count; w++) {
+      const head = b[i++], n = uv(), pts = new Array(n * 2);
+      let la = row * SQ_LAT, lo = col * SQ_LON;
+      for (let p = 0; p < n; p++) { la += sv(); lo += sv(); pts[2 * p] = la; pts[2 * p + 1] = lo; }
+      ways.push([KINDS[head & 15], !!(head & 16), pts]);
+    }
+    if (i !== b.length) throw new Error('a map square ended early');
+    return { row, col, ways };
+  }
+
+  // ---------- squares → the area Pulse's loop-maker works on ----------
+  // {centre: [lat, lon], nodes: [[x, y] m], ll: [[lat, lon]], ways: [[kind, routable, [node index]]]} with points that
+  // appear in two squares joined, and the short steps across square edges (kept in both) counted once.
+  function area(squares, centre) {
+    const k = M_LON_EQ * Math.cos((centre[0] * Math.PI) / 180);
+    const index = new Map(), nodes = [], ll = [], ways = [], steps = new Set();
+    const node = (la, lo) => {
+      const key = la * 1e8 + lo;
+      let n = index.get(key);
+      if (n === undefined) {
+        n = nodes.length; index.set(key, n);
+        nodes.push([Math.round((lo / 1e6 - centre[1]) * k * 10) / 10, Math.round((la / 1e6 - centre[0]) * M_LAT * 10) / 10]);
+        ll.push([la / 1e6, lo / 1e6]);
+      }
+      return n;
+    };
+    for (const sq of squares) for (const [kind, routable, pts] of sq.ways) {
+      if (kind === 'water' || kind === 'green') continue;
+      let run = [node(pts[0], pts[1])];
+      for (let p = 2; p < pts.length; p += 2) {
+        const a = run[run.length - 1], b = node(pts[p], pts[p + 1]), key = a < b ? `${a}-${b}` : `${b}-${a}`;
+        if (steps.has(key)) { if (run.length >= 2) ways.push([kind, routable, run]); run = [b]; continue; }
+        steps.add(key); run.push(b);
+      }
+      if (run.length >= 2) ways.push([kind, routable, run]);
+    }
+    return { centre, nodes, ll, ways };
+  }
+
+  // ---------- the graph, as in routing.py ----------
+  class Heap {
+    constructor() { this.a = []; }
+    get size() { return this.a.length; }
+    push(x) { const a = this.a; a.push(x); let i = a.length - 1; while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+    pop() {
+      const a = this.a, top = a[0], last = a.pop();
+      if (a.length) {
+        a[0] = last; let i = 0;
+        for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; }
+      }
+      return top;
+    }
+  }
+  class Graph {
+    constructor(ar) {
+      const nodes = ar.nodes, ways = ar.ways.filter((w) => w[1]), uses = new Map();
+      for (const [, , ns] of ways) ns.forEach((n, i) => uses.set(n, (uses.get(n) || 0) + (i === 0 || i === ns.length - 1 ? 2 : 1)));
+      this.xy = nodes; this.ll = ar.ll; this.adj = new Map(); this.edges = [];
+      for (const [kind, , ns] of ways) {
+        const cost = COST[kind] ?? 1.0;
+        let start = 0, length = 0;
+        for (let i = 1; i < ns.length; i++) {
+          const [x0, y0] = nodes[ns[i - 1]], [x1, y1] = nodes[ns[i]];
+          length += Math.hypot(x1 - x0, y1 - y0);
+          if (uses.get(ns[i]) > 1 || i === ns.length - 1) {
+            const a = ns[start], b = ns[i];
+            if (a !== b && length > 0) {
+              const eid = this.edges.length;
+              this.edges.push([a, b, length, ns.slice(start, i + 1), kind]);
+              if (!this.adj.has(a)) this.adj.set(a, []);
+              if (!this.adj.has(b)) this.adj.set(b, []);
+              this.adj.get(a).push([b, length * cost, eid]);
+              this.adj.get(b).push([a, length * cost, eid]);
+            }
+            start = i; length = 0;
+          }
+        }
+      }
+      this.grid = new Map();
+      for (const n of this.adj.keys()) {
+        const [x, y] = nodes[n], key = `${Math.floor(x / GRID)},${Math.floor(y / GRID)}`;
+        if (!this.grid.has(key)) this.grid.set(key, []);
+        this.grid.get(key).push(n);
+      }
+    }
+    component(start) {
+      const seen = new Set([start]), todo = [start];
+      while (todo.length) for (const [v] of this.adj.get(todo.pop())) if (!seen.has(v)) { seen.add(v); todo.push(v); }
+      return seen;
+    }
+    nearest(x, y, within = null, reach = 8) {
+      const gx = Math.floor(x / GRID), gy = Math.floor(y / GRID);
+      let best = null, bestD = Infinity;
+      for (let r = 0; r <= reach; r++) {
+        for (let i = gx - r; i <= gx + r; i++) for (let j = gy - r; j <= gy + r; j++) {
+          if (Math.max(Math.abs(i - gx), Math.abs(j - gy)) !== r) continue;
+          for (const n of this.grid.get(`${i},${j}`) || []) {
+            if (within && !within.has(n)) continue;
+            const [nx, ny] = this.xy[n], d = (nx - x) ** 2 + (ny - y) ** 2;
+            if (d < bestD) { best = n; bestD = d; }
+          }
+        }
+        if (best !== null && Math.sqrt(bestD) <= r * GRID) return best;
+      }
+      return best;
+    }
+    path(src, dst, used) {
+      if (src === dst) return [[], 0];
+      const [tx, ty] = this.xy[dst], h = (n) => Math.hypot(this.xy[n][0] - tx, this.xy[n][1] - ty) * MIN_COST;
+      const dist = new Map([[src, 0]]), came = new Map(), heap = new Heap();
+      heap.push([h(src), 0, src]);
+      while (heap.size) {
+        const [, g, u] = heap.pop();
+        if (u === dst) break;
+        if (g > (dist.get(u) ?? Infinity)) continue;
+        for (const [v, w, eid] of this.adj.get(u)) {
+          const ng = g + w * (used.has(eid) ? REUSE : 1);
+          if (ng < (dist.get(v) ?? Infinity)) { dist.set(v, ng); came.set(v, [u, eid]); heap.push([ng + h(v), ng, v]); }
+        }
+      }
+      if (!came.has(dst)) return null;
+      const eids = [];
+      for (let n = dst; n !== src;) { const [u, eid] = came.get(n); eids.push(eid); n = u; }
+      eids.reverse();
+      return [eids, eids.reduce((a, e) => a + this.edges[e][2], 0)];
+    }
+    // the loop's points as node indexes, following each edge the way it was run
+    shape(start, eids) {
+      const pts = [start];
+      let at = start;
+      for (const e of eids) {
+        const [a, b, , ns] = this.edges[e], seq = a === at ? ns : [...ns].reverse();
+        pts.push(...seq.slice(1));
+        at = a === at ? b : a;
+      }
+      return pts;
+    }
+  }
+
+  function loop(g, homeXY, distanceM, headingDeg, reach = null) {
+    const home = g.nearest(homeXY[0], homeXY[1]);
+    if (home === null) return null;
+    reach = reach || g.component(home);
+    let turns = new Set([...reach].filter((n) => g.adj.get(n).length >= 3));
+    if (!turns.size) turns = reach;
+    let side = distanceM / 3 / 1.25, best = null;
+    for (let t = 0; t < 8; t++) {
+      const pts = [];
+      for (const turn of [-30, 30]) {
+        const a = ((headingDeg + turn) * Math.PI) / 180;
+        pts.push(g.nearest(homeXY[0] + side * Math.cos(a), homeXY[1] + side * Math.sin(a), turns));
+      }
+      if (pts.includes(null) || new Set([home, ...pts]).size < 3) { side *= 1.3; continue; }
+      const used = new Set(), eids = [];
+      let total = 0, ok = true;
+      for (const [a, b] of [[home, pts[0]], [pts[0], pts[1]], [pts[1], home]]) {
+        const leg = g.path(a, b, used);
+        if (!leg) { ok = false; break; }
+        eids.push(...leg[0]); leg[0].forEach((e) => used.add(e)); total += leg[1];
+      }
+      if (!ok) { side *= 0.85; continue; }
+      if (total > 0 && (!best || Math.abs(total - distanceM) < Math.abs(best.distance_m - distanceM))) best = { distance_m: Math.round(total), edges: eids, start: home, heading: headingDeg };
+      if (total && Math.abs(total - distanceM) / distanceM <= TOLERANCE) break;
+      side *= total ? Math.max(0.6, Math.min(1.6, distanceM / total)) : 1.3;
+    }
+    if (!best) return null;
+    best.nodes = g.shape(best.start, best.edges);
+    const seen = new Set();
+    let again = 0;
+    for (const e of best.edges) { if (seen.has(e)) again += g.edges[e][2]; seen.add(e); }
+    best.repeat_share = Math.round((again / best.distance_m) * 1000) / 1000;
+    return best;
+  }
+  const score = (r, d) => Math.abs(r.distance_m - d) / d + 0.5 * r.repeat_share;
+  function same(a, b) {
+    const ea = new Set(a.edges), eb = new Set(b.edges);
+    let n = 0; for (const e of ea) if (eb.has(e)) n++;
+    return n > 0.7 * Math.min(ea.size, eb.size);
+  }
+  // a small seeded random, so the same session at the same start gives the same three loops each time
+  function seeded(seed) {
+    let h = 2166136261;
+    for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  }
+  function options(g, homeXY, distanceM, seed, n = 3) {
+    const base = seeded(seed)() * 360, home = g.nearest(homeXY[0], homeXY[1]);
+    if (home === null) return [];
+    const reach = g.component(home), out = [];
+    for (let i = 0; i < n; i++) {
+      const tries = [];
+      for (const nudge of [0, 20, -20, 40, -40]) {
+        const r = loop(g, homeXY, distanceM, (base + (i * 360) / n + nudge) % 360, reach);
+        if (r && !out.some((o) => same(r, o))) { tries.push(r); if (score(r, distanceM) < 0.05) break; }
+      }
+      if (tries.length) out.push(tries.reduce((a, b) => (score(b, distanceM) < score(a, distanceM) ? b : a)));
+    }
+    return out.sort((a, b) => score(a, distanceM) - score(b, distanceM));
+  }
+
+  // ---------- route files ----------
+  const xmlText = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // a GPX track: Garmin Connect, Strava and Komoot all import it as a course or route
+  function gpx(name, latlons) {
+    const pts = latlons.map(([la, lo]) => `<trkpt lat="${la.toFixed(6)}" lon="${lo.toFixed(6)}"/>`).join('\n      ');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Waymark" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${xmlText(name)}</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
+  <trk><name>${xmlText(name)}</name><type>running</type>
+    <trkseg>
+      ${pts}
+    </trkseg>
+  </trk>
+</gpx>
+`;
+  }
+  const toXY = (centre, lat, lon) => [(lon - centre[1]) * M_LON_EQ * Math.cos((centre[0] * Math.PI) / 180), (lat - centre[0]) * M_LAT];
+
+  return { KINDS, SQ_LAT, SQ_LON, squareOf, squaresFor, decode, area, Graph, loop, options, score, gpx, toXY, seeded };
+});
+
+</script>
+<script>
+// Waymark's map: the squares from cappleby.online/waymark-map drawn on a canvas, to drag, zoom and tap. No map company
+// is involved, and nothing about where you tap is sent anywhere: the page only asks the site for the squares to draw.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./routes.js'));
+  else root.WaymarkMap = factory(root.WaymarkRoutes);
+})(typeof self !== 'undefined' ? self : this, function (R) {
+  'use strict';
+  // the only place map files come from: this site's own /waymark-map/ (checked by the build)
+  const MAP_BASE = '/waymark-map/';
+  const M_LAT = 110540, M_LON_EQ = 111320;
+  const cache = new Map();   // square id → Promise<decoded square or null>
+
+  function loadSquare(id) {
+    if (!cache.has(id)) {
+      cache.set(id, fetchMap(`sq/${id}.bin`, 'bytes').then((b) => (b ? R.decode(b) : null)).catch(() => { cache.delete(id); return null; }));
+    }
+    return cache.get(id);
+  }
+  // squares that aren't there (the sea, outside the UK) come back as null
+  async function fetchMap(path, as) {
+    const res = await fetch(MAP_BASE + path, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`the map didn't load (${res.status})`);
+    return as === 'json' ? res.json() : new Uint8Array(await res.arrayBuffer());
+  }
+  const placeCache = new Map();
+  function places(key) {
+    if (!placeCache.has(key)) placeCache.set(key, fetchMap(`places/${key}.json`, 'json').then((x) => x || []).catch(() => { placeCache.delete(key); return []; }));
+    return placeCache.get(key);
+  }
+  const plainKey = (s) => (s.toLowerCase().normalize('NFKD').replace(/[^a-z]/g, '') + '__').slice(0, 2);
+  const PLACE_WORD = ['city', 'town', 'village', 'suburb', 'hamlet'];
+  async function searchPlaces(text) {
+    const q = text.trim().toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+    if (q.replace(/[^a-z]/g, '').length < 2) return [];
+    const list = await places(plainKey(q));
+    const fold = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+    const starts = [], has = [];
+    for (const p of list) { const n = fold(p[0]); if (n.startsWith(q)) starts.push(p); else if (n.includes(q)) has.push(p); }
+    return [...starts, ...has].slice(0, 12).map(([name, la, lo, k, near]) => ({ name, lat: la / 1e6, lon: lo / 1e6, kind: PLACE_WORD[k], near }));
+  }
+
+  // colours: the site's navy, with green spaces, water and roads in quiet tones; high contrast swaps them
+  const STYLE = {
+    normal: { bg: '#0E1B2E', green: '#163A33', water: '#1D4466', waterline: '#2B5F8C', coast: '#2B5F8C', rail: '#56657A', fast: '#C9A55A', major: '#8FA6C2', minor: '#6C86A6', street: '#3E5978', path: '#A6BBD6', steps: '#A6BBD6', casing: '#0B1626' },
+    hc: { bg: '#000000', green: '#0D2A0D', water: '#002A4D', waterline: '#3D7FBF', coast: '#3D7FBF', rail: '#888888', fast: '#FFFFFF', major: '#FFFFFF', minor: '#DDDDDD', street: '#AAAAAA', path: '#FFFFFF', steps: '#FFFFFF', casing: '#000000' },
+  };
+  const WIDTH = { fast: 4, major: 3.4, minor: 2.8, street: 2, path: 1.6, steps: 1.6, waterline: 1.6, coast: 1.6, rail: 1.4 };
+  const LOOP_COLOURS = ['#7CC4FF', '#F2C46D', '#FF8A80'];
+
+  // container: an element to fill. opts: {centre: [lat, lon], mpp (metres per pixel), onTap(lat, lon), onStatus(text)}
+  function create(container, opts) {
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    canvas.className = 'map-canvas';
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'application');
+    canvas.setAttribute('aria-label', 'Map. Drag to move, pinch or use the plus and minus buttons to zoom, tap to set where you start. Arrow keys move it too.');
+    container.append(canvas);
+    const origin = opts.centre.slice(), kO = M_LON_EQ * Math.cos((origin[0] * Math.PI) / 180);
+    let cx = 0, cy = 0, mpp = opts.mpp || 3, w = 0, h = 0, dpr = 1, start = null, loops = [], chosen = 0, frame = 0, alive = true;
+    const paths = new Map();   // square id → {kind: Path2D} in metres from origin
+    const proj = (lat, lon) => [(lon - origin[1]) * kO, (origin[0] - lat) * M_LAT];
+    const unproj = (x, y) => [origin[0] - y / M_LAT, origin[1] + x / kO];
+    const toScreen = (x, y) => [(x - cx) / mpp + w / 2, (y - cy) / mpp + h / 2];
+    const fromScreen = (sx, sy) => [(sx - w / 2) * mpp + cx, (sy - h / 2) * mpp + cy];
+    const MIN_MPP = 0.6, MAX_MPP = 14;
+
+    function pathsFor(sq) {
+      const out = {};
+      for (const [kind, , pts] of sq.ways) {
+        const p = out[kind] || (out[kind] = new Path2D());
+        for (let i = 0; i < pts.length; i += 2) {
+          const [x, y] = proj(pts[i] / 1e6, pts[i + 1] / 1e6);
+          if (i) p.lineTo(x, y); else p.moveTo(x, y);
+        }
+        if (kind === 'water' || kind === 'green') p.closePath();
+      }
+      return out;
+    }
+    function visibleSquares() {
+      const [x0, y0] = fromScreen(0, 0), [x1, y1] = fromScreen(w, h);
+      const [latN, lonW] = unproj(x0, y0), [latS, lonE] = unproj(x1, y1);
+      const ids = [];
+      for (let r = Math.floor((latS * 1e6) / R.SQ_LAT); r <= Math.floor((latN * 1e6) / R.SQ_LAT); r++)
+        for (let c = Math.floor((lonW * 1e6) / R.SQ_LON); c <= Math.floor((lonE * 1e6) / R.SQ_LON); c++) ids.push(`${r}_${c}`);
+      return ids;
+    }
+    let pending = 0;
+    function need() {
+      for (const id of visibleSquares()) {
+        if (paths.has(id)) continue;
+        paths.set(id, null);
+        pending++;
+        status();
+        loadSquare(id).then((sq) => { pending--; if (sq) paths.set(id, pathsFor(sq)); else paths.set(id, {}); status(); draw(); })
+          .catch(() => { pending--; paths.delete(id); status('The map didn’t load. Check your connection and try again.'); });
+      }
+    }
+    function status(text) { if (opts.onStatus) opts.onStatus(text || (pending ? 'Loading the map…' : '')); }
+
+    function draw() {
+      if (!alive) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(paint);
+    }
+    function paint() {
+      const S = document.documentElement.classList.contains('hc') ? STYLE.hc : STYLE.normal;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = S.bg; ctx.fillRect(0, 0, w, h);
+      const ids = visibleSquares();
+      const k = dpr / mpp;
+      ctx.setTransform(k, 0, 0, k, (w / 2 - cx / mpp) * dpr, (h / 2 - cy / mpp) * dpr);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const layer = (kind, fn) => { for (const id of ids) { const p = paths.get(id); if (p && p[kind]) fn(p[kind]); } };
+      ctx.fillStyle = S.green; layer('green', (p) => ctx.fill(p));
+      ctx.fillStyle = S.water; layer('water', (p) => ctx.fill(p));
+      for (const kind of ['waterline', 'coast', 'rail']) {
+        ctx.strokeStyle = S[kind]; ctx.lineWidth = WIDTH[kind] * mpp; ctx.setLineDash(kind === 'rail' ? [6 * mpp, 4 * mpp] : []);
+        layer(kind, (p) => ctx.stroke(p));
+      }
+      ctx.setLineDash([]);
+      for (const kind of ['street', 'minor', 'major', 'fast']) { ctx.strokeStyle = S[kind]; ctx.lineWidth = WIDTH[kind] * mpp * (mpp < 2 ? 1.5 : 1); layer(kind, (p) => ctx.stroke(p)); }
+      for (const kind of ['path', 'steps']) {
+        ctx.strokeStyle = S[kind]; ctx.lineWidth = WIDTH[kind] * mpp; ctx.setLineDash(kind === 'steps' ? [1.5 * mpp, 2.5 * mpp] : [5 * mpp, 3.5 * mpp]);
+        layer(kind, (p) => ctx.stroke(p));
+      }
+      ctx.setLineDash([]);
+      // loops: the chosen one last and thickest, with direction discs every kilometre
+      const order = loops.map((_, i) => i).filter((i) => i !== chosen).concat(loops.length ? [chosen] : []);
+      for (const i of order) {
+        const l = loops[i], on = i === chosen, p = new Path2D();
+        l.latlons.forEach(([la, lo], j) => { const [x, y] = proj(la, lo); if (j) p.lineTo(x, y); else p.moveTo(x, y); });
+        ctx.strokeStyle = S.casing; ctx.lineWidth = (on ? 9 : 6) * mpp; ctx.globalAlpha = on ? 1 : 0.7; ctx.stroke(p);
+        ctx.strokeStyle = LOOP_COLOURS[i % 3]; ctx.lineWidth = (on ? 5.5 : 3.5) * mpp; ctx.stroke(p);
+        ctx.globalAlpha = 1;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (loops[chosen]) arrows(loops[chosen], LOOP_COLOURS[chosen % 3], S);
+      if (start) post(...toScreen(...proj(start[0], start[1])), S);
+    }
+    // small discs with an arrow, every km along the loop, pointing the way to run
+    function arrows(l, colour, S) {
+      let run = 0, next = 1000;
+      for (let j = 1; j < l.latlons.length; j++) {
+        const a = proj(...l.latlons[j - 1]), b = proj(...l.latlons[j]), seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        while (run + seg >= next) {
+          const f = (next - run) / seg, [sx, sy] = toScreen(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          ctx.save(); ctx.translate(sx, sy);
+          ctx.beginPath(); ctx.arc(0, 0, 9, 0, 2 * Math.PI); ctx.fillStyle = colour; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = S.casing; ctx.stroke();
+          ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(-3.5, -4); ctx.lineTo(4, 0); ctx.lineTo(-3.5, 4); ctx.strokeStyle = S.casing; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+          ctx.restore();
+          next += 1000;
+        }
+        run += seg;
+      }
+    }
+    // the start: a waymark post with its arrow disc
+    function post(x, y, S) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = S.casing; ctx.fillRect(-3.5, -30, 7, 30);
+      ctx.fillStyle = '#C79A5B'; ctx.fillRect(-2, -30, 4, 30);
+      ctx.beginPath(); ctx.arc(0, -34, 12, 0, 2 * Math.PI); ctx.fillStyle = '#7CC4FF'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = S.casing; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-6, -34); ctx.lineTo(5, -34); ctx.moveTo(1, -39); ctx.lineTo(6, -34); ctx.lineTo(1, -29);
+      ctx.strokeStyle = '#0B1626'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 7, 3, 0, 0, 2 * Math.PI); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+      ctx.restore();
+    }
+
+    function resize() {
+      const r = container.getBoundingClientRect();
+      dpr = Math.min(3, window.devicePixelRatio || 1); w = Math.max(1, r.width); h = Math.max(1, r.height);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+      need(); draw();
+    }
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+
+    function zoomAt(f, sx = w / 2, sy = h / 2) {
+      const before = fromScreen(sx, sy);
+      mpp = Math.min(MAX_MPP, Math.max(MIN_MPP, mpp * f));
+      const after = fromScreen(sx, sy);
+      cx += before[0] - after[0]; cy += before[1] - after[1];
+      need(); draw();
+    }
+    // dragging, pinching and tapping
+    const ptrs = new Map();
+    let moved = 0, pinch = null;
+    canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]); moved = ptrs.size > 1 ? 99 : 0; pinch = null; });
+    canvas.addEventListener('pointermove', (e) => {
+      const p = ptrs.get(e.pointerId);
+      if (!p) return;
+      if (ptrs.size === 1) {
+        cx -= (e.offsetX - p[0]) * mpp; cy -= (e.offsetY - p[1]) * mpp;
+        moved += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]);
+      }
+      ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
+      if (ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (pinch) zoomAt(pinch / d, ...mid);
+        pinch = d;
+      }
+      need(); draw();
+    });
+    const up = (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      if (!ptrs.size && moved < 8 && opts.onTap && e.type === 'pointerup') {
+        const [x, y] = fromScreen(e.offsetX, e.offsetY);
+        opts.onTap(...unproj(x, y));
+      }
+      if (ptrs.size < 2) pinch = null;
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
+    canvas.addEventListener('keydown', (e) => {
+      const step = 60 * mpp, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (moves[e.key]) { e.preventDefault(); cx += moves[e.key][0]; cy += moves[e.key][1]; need(); draw(); }
+      else if (e.key === '+' || e.key === '=') zoomAt(1 / 1.4);
+      else if (e.key === '-') zoomAt(1.4);
+      else if (e.key === 'Enter' && opts.onTap) opts.onTap(...unproj(cx, cy));
+    });
+    const hcWatch = new MutationObserver(draw);
+    hcWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    return {
+      zoomIn: () => zoomAt(1 / 1.5),
+      zoomOut: () => zoomAt(1.5),
+      setCentre(lat, lon, newMpp) { [cx, cy] = proj(lat, lon); if (newMpp) mpp = newMpp; need(); draw(); },
+      setStart(latlon) { start = latlon; draw(); },
+      setLoops(list, pick = 0) { loops = list; chosen = pick; draw(); },
+      choose(i) { chosen = i; draw(); },
+      // fit a set of [lat, lon] in view
+      fit(latlons) {
+        const xy = latlons.map(([la, lo]) => proj(la, lo)), xs = xy.map((p) => p[0]), ys = xy.map((p) => p[1]);
+        cx = (Math.min(...xs) + Math.max(...xs)) / 2; cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        mpp = Math.min(MAX_MPP, Math.max(MIN_MPP, 1.15 * Math.max((Math.max(...xs) - Math.min(...xs)) / w, (Math.max(...ys) - Math.min(...ys)) / h)));
+        need(); draw();
+      },
+      destroy() { alive = false; ro.disconnect(); hcWatch.disconnect(); canvas.remove(); },
+    };
+  }
+
+  // squares for a loop of distance_m from a start → the graph to make loops on (null where there's no map)
+  async function graphFor(lat, lon, distanceM) {
+    const sqs = (await Promise.all(R.squaresFor(lat, lon, distanceM).map(loadSquare))).filter(Boolean);
+    if (!sqs.length) return null;
+    const ar = R.area(sqs, [lat, lon]);
+    return { ar, g: new R.Graph(ar) };
+  }
+
+  return { create, searchPlaces, graphFor, LOOP_COLOURS, MAP_BASE };
+});
+
+</script>
+<script>
 // Waymark: run plans from 5K to 50 miles, made in the browser by plans.js (the same engine Pulse uses).
 // Everything stays in this browser's storage; nothing is sent anywhere. A plan link carries only the settings.
 {
@@ -1198,6 +1749,22 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   const niceDate = (d) => `${WD[P.weekday(d)]} ${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]}`;
   const longDate = (d) => `${WD_LONG[P.weekday(d)]} ${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]}`;
   const readClock = (v) => { const m = /^\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s*$/.exec(v || ''); return m ? (+(m[1] || 0)) * 3600 + +m[2] * 60 + +m[3] : null; };
+  // a time as three number boxes, because phone number pads have no ":" key. Kept as "h:mm:ss" (or '' when empty).
+  function clockIn(label, value, set) {
+    const m = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/.exec(value || ''), [hh, mm, ss] = m ? [m[1] || '0', m[2], m[3]] : ['', '', ''];
+    const boxes = [];
+    const read = () => {
+      const [a, b, c] = boxes.map((x) => x.value.trim());
+      set(a === '' && b === '' && c === '' ? '' : `${+a || 0}:${String(+b || 0).padStart(2, '0')}:${String(+c || 0).padStart(2, '0')}`);
+    };
+    const box = (v, unit, max, name) => {
+      const el = h('input', { type: 'number', inputmode: 'numeric', min: '0', max: String(max), step: '1', value: v === '' ? '' : String(+v), placeholder: '0', 'aria-label': `${label}: ${name}`, onchange: read });
+      boxes.push(el);
+      return h('label', { class: 'clock-part' }, el, h('span', { 'aria-hidden': 'true' }, unit));
+    };
+    return h('div', { class: 'clock', role: 'group', 'aria-label': label }, box(hh, 'h', 23, 'hours'), box(mm, 'min', 59, 'minutes'), box(ss, 's', 59, 'seconds'));
+  }
+  const clockOk = (v) => !v || (readClock(v) > 0 && /^(?:\d{1,2}:)?[0-5]?\d:[0-5]\d$/.test(v));
   const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
   // ---------- storage: may be missing or full, so every use is guarded ----------
@@ -1373,8 +1940,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     if (!pick.units) return ['Pick kilometres or miles.', 1];
     if (!pick.level) return ['Pick the one that fits you best.', 2];
     if (pick.start === 'date' && !isDate(pick.startDate)) return ['Pick a start date.', 4];
-    if (pick.aim === 'time' && pick.goal !== '5k' && !readClock(pick.goalT)) return ['Times look like 55:00 or 1:59:00.', 5];
-    if (pick.recentT && !readClock(pick.recentT)) return ['Times look like 27:30 or 1:58:00.', 2];
+    if (pick.aim === 'time' && pick.goal !== '5k' && (!pick.goalT || !clockOk(pick.goalT))) return [pick.goalT ? 'Check the goal time: minutes and seconds go up to 59.' : 'Put in your goal time, or pick “Finish comfortably”.', 5];
+    if (pick.recentT && !clockOk(pick.recentT)) return ['Check the race time: minutes and seconds go up to 59.', 2];
     const err = P.check(settingsFromPick());
     if (!err) return null;
     const own = OWNER.find(([re]) => re.test(err));
@@ -1425,7 +1992,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         out.push(h('p', { class: 'label' }, 'A recent race, for paces (optional)'),
           h('div', { class: 'row' },
             h('label', { class: 'f' }, 'Distance', h('select', { onchange: (e) => { pick.recentM = e.target.value; redo(); } }, RECENT.map(([v, t]) => h('option', { value: v, selected: v === pick.recentM }, t)))),
-            h('label', { class: 'f' }, 'Time', h('input', { type: 'text', inputmode: 'numeric', placeholder: '27:30 or 1:58:00', value: pick.recentT, onchange: (e) => { pick.recentT = e.target.value.trim(); redo(); } }))),
+            h('div', { class: 'f' }, h('span', {}, 'Time'), clockIn('Recent race time', pick.recentT, (v) => { pick.recentT = v; redo(); }))),
           h('p', { class: 'dim small' }, 'Without one, each session says how it should feel instead of giving a pace.'));
       }
       return out;
@@ -1458,8 +2025,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         fivek ? null : [
           h('p', { class: 'label' }, 'What are you after?'),
           choice('Aim', [['finish', 'Finish comfortably'], ['time', 'A goal time']], (v) => v === pick.aim, (v) => { pick.aim = v; }),
-          pick.aim === 'time' ? h('label', { class: 'f', style: 'margin-top:12px' }, `Goal time for the ${SHORT[pick.goal].toLowerCase()}`,
-            h('input', { type: 'text', inputmode: 'numeric', placeholder: pick.goal === '10k' ? '55:00' : '1:59:00', value: pick.goalT, onchange: (e) => { pick.goalT = e.target.value.trim(); redo(); } })) : null,
+          pick.aim === 'time' ? h('div', { class: 'f', style: 'margin-top:12px' }, h('span', {}, `Goal time for the ${SHORT[pick.goal].toLowerCase()}`),
+            clockIn('Goal time', pick.goalT, (v) => { pick.goalT = v; redo(); })) : null,
           pick.aim === 'time' ? h('p', { class: 'dim small' }, 'It sets the pace for race day and the hard sessions.') : null,
           h('p', { class: 'label' }, 'Intensity'),
           choice('Intensity', [['relaxed', 'Relaxed'], [null, 'Balanced'], ['ambitious', 'Ambitious']], (v) => v === pick.intensity, (v) => { pick.intensity = v; }),
@@ -1608,7 +2175,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       w.sessions.map((x) => h('div', { class: 'sess st-' + status(x) },
         h('div', { class: 'day' }, dayName(x.date), h('small', {}, `${+x.date.slice(8)} ${MONTHS[+x.date.slice(5, 7) - 1]}`)),
         h('details', {}, h('summary', {}, x.title), h('div', { class: 'meta' }, x.detail ? h('p', {}, x.detail) : null, `About ${x.minutes} minutes.`, stepList(x.steps, fivek, units),
-          x.steps.length ? h('button', { type: 'button', class: 'link', onclick: () => saveFit([x], plan) }, 'Watch file (.fit)') : null)),
+          x.steps.length ? h('button', { type: 'button', class: 'link', onclick: () => saveFit([x], plan) }, 'Watch file (.fit)') : null,
+          ROUTES_ON && x.steps.length ? h('button', { type: 'button', class: 'link', onclick: () => openRoutes(plan, x) }, 'Routes from your door') : null)),
         tick(x))),
       cur === w && w.kind !== 'race' ? h('div', { class: 'week-actions' }, h('button', { type: 'button', class: 'link', onclick: () => {
         const nextSt = { ...s, repeats: [...s.repeats, w.pos] };
@@ -1622,6 +2190,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         h('div', {}, h('p', { class: 'kicker' }, 'Your plan'), h('h1', {}, state.title || (s.race ? `${SHORT[s.goal]} · ${niceDate(race.date)}` : `${SHORT[s.goal]}`)),
           h('p', { class: 'dim', style: 'margin:0' }, `${(P.startingPoints(s.goal, units).find((l) => l.id === s.level) || {}).label}${s.current ? ` (${P.fmtDist(s.current.week_m, units)} a week)` : ''} · ${s.days.map((d) => WD[d]).join(', ')}${fivek ? '' : ` · long run ${WD_LONG[s.longDay]}`}`),
           h('div', { class: 'plan-tools' },
+            ROUTES_ON ? h('button', { type: 'button', class: 'btn soft', onclick: () => openRoutes(plan) }, 'Routes') : null,
             h('button', { type: 'button', class: 'btn soft', onclick: () => openPoster(plan) }, 'Plan picture'),
             h('button', { type: 'button', class: 'btn soft', onclick: () => { location.hash = 'print'; } }, 'Print'),
             h('button', { type: 'button', class: 'btn soft', onclick: () => openExport(plan) }, 'Watch & calendar'),
@@ -1849,6 +2418,104 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         canShare ? h('button', { type: 'button', class: 'btn soft', onclick: async () => { try { await navigator.share({ files: [file] }); } catch (e) { /* closed */ } } }, 'Share…') : null)));
     sheet.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
     if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
+  }
+
+  // ---------- routes: loops from your door, on the site's own map squares ----------
+  // Where you start is kept in this browser only. The page fetches the map squares around it from this site (so the
+  // site's host can tell roughly which 5 km area is being looked at, as with any page visit) and works the loops out here.
+  // switched on once the map squares are published at /waymark-map/
+  const ROUTES_ON = false;
+  const RT = window.WaymarkRoutes, MAP = window.WaymarkMap, SKEY_START = 'waymark-start';
+  const loadStart = () => { try { const v = JSON.parse(localStorage.getItem(SKEY_START) || 'null'); return v && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? { lat: v.lat, lon: v.lon, near: typeof v.near === 'string' ? v.near.slice(0, 80) : '' } : null; } catch (e) { return null; } };
+  const saveStart = (v) => { try { if (v) localStorage.setItem(SKEY_START, JSON.stringify(v)); else localStorage.removeItem(SKEY_START); } catch (e) { /* kept for this visit only */ } };
+  const MAX_LOOP = 35000;
+  const COMPASS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  function loopDistance(x, plan) {
+    if (x.distance_m > 0) return x.distance_m;
+    const perKm = plan.paces ? plan.paces.easy[1] : 420;
+    return Math.round((x.minutes * 60 * 1000) / perKm / 100) * 100;
+  }
+  function openRoutes(plan, session) {
+    const s = state.settings, units = s.units, t = today();
+    const runs = plan.weeks.flatMap((w) => w.sessions).filter((x) => x.steps.length && x.type !== 'race' && x.date >= t);
+    let pick = session && runs.includes(session) ? session : runs[0], start = loadStart(), found = [], chosen = 0, map = null, busy = 0;
+    const status = h('p', { class: 'map-status', role: 'status' });
+    const box = h('div', { class: 'map-box' }, status,
+      h('div', { class: 'map-zoom' }, h('button', { type: 'button', 'aria-label': 'Zoom in', onclick: () => map && map.zoomIn() }, '+'),
+        h('button', { type: 'button', 'aria-label': 'Zoom out', onclick: () => map && map.zoomOut() }, '−')),
+      h('p', { class: 'map-credit' }, 'Map data © ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer' }, 'OpenStreetMap'), ' contributors'));
+    const side = h('div', { class: 'route-side' });
+    const close = () => sheet.close();
+    fill(sheet, h('div', { class: 'sheet-in routes-in' },
+      h('div', { class: 'sheet-top' }, h('div', { class: 't' }, h('b', {}, 'Routes from your door'), h('span', {}, 'Loops on paths and quiet streets. Where you start stays on this device.')), xBtn('Close', close)),
+      h('div', { class: 'routes-grid' }, side, box)));
+    sheet.addEventListener('close', () => { if (map) map.destroy(); map = null; }, { once: true });
+    if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
+
+    const setStatus = (text, bad) => { status.textContent = text || ''; status.className = 'map-status' + (text ? ' on' : '') + (bad ? ' bad' : ''); };
+    function ensureMap(lat, lon, mpp) {
+      if (!map) map = MAP.create(box, { centre: [lat, lon], mpp, onStatus: (txt) => { if (!busy) setStatus(txt); }, onTap: (la, lo) => { start = { lat: la, lon: lo, near: pickedNear || (start && start.near) || '' }; saveStart(start); map.setStart([la, lo]); findLoops(); } });
+      else map.setCentre(lat, lon, mpp);
+    }
+    async function findLoops() {
+      found = []; chosen = 0; paintSide();
+      if (!start || !pick) return;
+      const d = Math.min(MAX_LOOP, loopDistance(pick, plan));
+      busy++; setStatus('Finding loops…');
+      await new Promise((r) => setTimeout(r, 30));
+      try {
+        const got = await MAP.graphFor(start.lat, start.lon, d);
+        if (!got) { setStatus('There’s no map here yet: Waymark’s routes cover Great Britain.', true); return; }
+        const home = RT.toXY([start.lat, start.lon], start.lat, start.lon), n = got.g.nearest(home[0], home[1]);
+        if (n === null || Math.hypot(...got.g.xy[n]) > 400) { setStatus('That spot is a long way from any path or street. Tap closer to one.', true); return; }
+        found = RT.options(got.g, home, d, `${pick.date}-${pick.type}`).map((r) => {
+          const latlons = r.nodes.map((k) => got.ar.ll[k]);
+          let paths = 0; for (const e of r.edges) if (got.g.edges[e][4] === 'path') paths += got.g.edges[e][2];
+          const mid = r.nodes[Math.floor(r.nodes.length / 2)], [mx, my] = got.g.xy[mid];
+          return { ...r, latlons, paths: paths / r.distance_m, heads: COMPASS[Math.round((((Math.atan2(my, mx) * 180) / Math.PI + 360) % 360) / 45) % 8] };
+        });
+        setStatus(found.length ? '' : 'No loops of that length from here. Try a spot on a bigger road or path.', !found.length);
+        if (found.length) { map.setLoops(found, 0); map.fit(found.flatMap((r) => r.latlons)); }
+      } catch (e) { setStatus('The map didn’t load. Check your connection and try again.', true); }
+      finally { busy--; paintSide(); }
+    }
+    function gpxName(r, i) { return `${pick ? fitName(plan, pick).replace(/ /g, '-') : 'Waymark'}-loop-${i + 1}.gpx`; }
+    function paintSide() {
+      const results = h('div', { class: 'search-results' });
+      let timer = 0;
+      const search = h('input', { type: 'search', placeholder: 'Your town, village or area', 'aria-label': 'Your town, village or area', autocomplete: 'off',
+        oninput: (e) => { clearTimeout(timer); const q = e.target.value; timer = setTimeout(async () => {
+          const list = await MAP.searchPlaces(q);
+          fill(results, list.length ? list.map((p) => h('button', { type: 'button', class: 'place', onclick: () => {
+            start = null; ensureMap(p.lat, p.lon, p.kind === 'city' ? 6 : 3); map.setStart(null); map.setLoops([]);
+            start = null; pickedNear = p.near ? `${p.name}, near ${p.near}` : p.name; paintSide();
+            setStatus('Now tap the map where you’d like to start: your door, or the end of your street.');
+          } }, h('b', {}, p.name), h('span', {}, `${p.kind}${p.near ? `, near ${p.near}` : ''}`))) : q.trim().length > 1 ? h('p', { class: 'dim small' }, 'No places found. Try the nearest town.') : null);
+        }, 250); } });
+      const startPart = start
+        ? [h('p', { class: 'label' }, 'Start'), h('p', { style: 'margin:0' }, start.near ? `Set, ${start.near}` : 'Set on the map'), h('p', { class: 'dim small', style: 'margin:4px 0 0' }, 'Tap the map to move it.'),
+          h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', onclick: () => { start = null; saveStart(null); found = []; if (map) { map.setStart(null); map.setLoops([]); } setStatus(map ? 'Tap the map where you’d like to start.' : ''); paintSide(); } }, 'Forget my start'))]
+        : [h('p', { class: 'label' }, 'Where do you start?'), search, results,
+          h('p', { class: 'dim small' }, pickedNear ? `Showing ${pickedNear}. Tap the map where you’d like to start.` : 'Find your town, then tap the map at your door. Waymark never asks your device where you are.')];
+      fill(side,
+        startPart,
+        h('p', { class: 'label' }, 'Which run?'),
+        runs.length ? h('select', { 'aria-label': 'Which run', onchange: (e) => { pick = runs[+e.target.value]; findLoops(); } },
+          runs.map((x, i) => h('option', { value: String(i), selected: x === pick }, `${dayName(x.date)} ${+x.date.slice(8)} ${niceDate(x.date).split(' ').slice(-1)[0]} · ${x.title.split(' · ')[0]} · ${P.fmtDist(Math.min(MAX_LOOP, loopDistance(x, plan)), units)}${x.distance_m ? '' : ' (about)'}`)))
+          : h('p', { class: 'dim' }, 'No runs left in this plan.'),
+        pick && loopDistance(pick, plan) > MAX_LOOP ? h('p', { class: 'dim small' }, `Loops go up to ${P.fmtDist(MAX_LOOP, units)}. For longer runs, run a loop twice or join two up.`) : null,
+        found.length ? [h('p', { class: 'label' }, 'Loops'), h('div', { class: 'loops', role: 'radiogroup', 'aria-label': 'Loops' }, found.map((r, i) => h('div', { class: 'loop' + (i === chosen ? ' on' : '') },
+          h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === chosen), class: 'loop-pick', onclick: () => { chosen = i; map.choose(i); paintSide(); } },
+            h('i', { style: `background:${MAP.LOOP_COLOURS[i]}` }), h('b', {}, `Loop ${i + 1} · ${P.fmtDist(r.distance_m, units)}`),
+            h('span', {}, `Heads ${r.heads}${r.paths >= 0.2 ? ` · ${Math.round(r.paths * 100)}% paths` : ''}${r.repeat_share > 0.1 ? ' · some out and back' : ''}`)),
+          h('button', { type: 'button', class: 'link', onclick: () => download(gpxName(r, i), RT.gpx(`${state.title || SHORT[s.goal]}: loop ${i + 1}`, r.latlons), 'application/gpx+xml') }, 'Route file (.gpx)')))),
+          h('p', { class: 'dim small' }, 'Follow the arrows: each disc is a kilometre. ', h('a', { href: 'watch/#routes' }, 'Putting a route on your watch'), '.'),
+          h('p', { class: 'dim small' }, 'Made from OpenStreetMap, which can be out of date. Check a loop looks right, and keep to paths you know are safe.')] : null);
+    }
+    let pickedNear = '';
+    paintSide();
+    if (start) { ensureMap(start.lat, start.lon, 3); map.setStart([start.lat, start.lon]); findLoops(); }
+    else setStatus('Find your town to see the map.');
   }
 
   // ---------- settings: the site's high contrast, shared with the rest of cappleby.online ----------
