@@ -139,7 +139,7 @@ p { margin: 0 0 10px; }
 .level:hover { border-color: var(--label); }
 .level[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
 label.f { display: grid; gap: 6px; font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--label); }
-input[type=date], input[type=text], input[type=email], select, textarea { min-height: 46px; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none;
+input[type=date], input[type=text], input[type=email], input[type=number], select, textarea { min-height: 46px; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none;
   padding: 0 14px; border-radius: 16px; border: 2px solid var(--border); background: var(--bg); color: var(--text); }
 textarea { padding: 12px 14px; resize: vertical; width: 100%; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
@@ -297,6 +297,47 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .arm, .knob, .stop svg { transition: none; }
 }
 
+/* ---------- setup: seven steps, one at a time ---------- */
+.wiz { margin-top: 18px; }
+.wiz-trail { list-style: none; margin: 0 0 14px; padding: 0; display: flex; gap: 0; position: relative; }
+.wiz-trail::before { content: ''; position: absolute; left: 22px; right: 22px; top: 21px; height: 6px; border-radius: 3px; background: var(--plank); }
+.wiz-trail li { flex: 1; display: flex; justify-content: center; position: relative; }
+.wiz-trail button { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; font-weight: 800; font-size: 12px; min-width: 44px; }
+.wiz-trail button:disabled { cursor: default; }
+.wiz-trail .disc { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--surface); border: 3px solid var(--plank); color: var(--label); font-size: 17px; font-weight: 900; }
+.wiz-trail .disc svg { width: 20px; height: 20px; }
+.wiz-trail li.done .disc { background: var(--new); border-color: var(--new); color: var(--on-accent); }
+.wiz-trail li.done button:hover .disc { box-shadow: 0 0 0 3px var(--accent); }
+.wiz-trail li.now .disc { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 4px 0 var(--accent-shadow, #3F8FCC); }
+.wiz-trail li.now button { color: var(--text); }
+.wiz-trail button:disabled:not([aria-current]) .disc { opacity: .55; }
+@media (max-width: 620px) { .wiz-trail .nm { display: none; } .wiz-trail li.now .nm { display: block; position: absolute; top: 50px; white-space: nowrap; } .wiz-trail { margin-bottom: 34px; } .wiz-trail .disc { width: 38px; height: 38px; } .wiz-trail::before { top: 18px; } }
+.wiz-card h2 { margin: 0 0 16px; font-size: 26px; }
+.wiz-card h2:focus { outline: none; }
+.wiz-body > .label:first-child { margin-top: 0; }
+.wiz-msg { min-height: 24px; margin: 18px 0 0; color: var(--muted); font-weight: 700; }
+.wiz-msg.bad { color: var(--text); background: var(--chip); border-left: 5px solid var(--long); border-radius: 10px; padding: 10px 14px; }
+.wiz-nav { display: flex; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.wiz-nav > :last-child { margin-left: auto; }
+.btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; transform: none; }
+.numq .chips { align-items: center; }
+.unit-in { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: var(--muted); }
+.unit-in input { width: 110px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sum { display: grid; gap: 2px; }
+.sum-row { display: grid; grid-template-columns: 130px 1fr auto; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 2px solid var(--chip); }
+.sum-row b { color: var(--label); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+@media (max-width: 520px) { .sum-row { grid-template-columns: 1fr auto; } .sum-row b { grid-column: 1 / -1; } }
+.buildup { display: flex; align-items: flex-end; gap: 3px; height: 110px; margin: 22px 0 8px; padding: 8px; background: var(--chip); border-radius: 16px; }
+.buildup i { flex: 1; border-radius: 4px 4px 0 0; min-width: 3px; }
+.buildup i.k-hard { background: var(--plank); }
+.hc .buildup i.k-hard { background: #FFFFFF; opacity: .5; }
+.hc .wiz-trail .disc { border-color: #FFFFFF; }
+.hc .wiz-msg.bad { border-left-color: #FFD400; }
+.hc .buildup { background: #000000; border: 2px solid #FFFFFF; }
+.hc .buildup i.k-easy { background: #FFD400; }
+.hc .buildup i.k-race { background: #FFFFFF; }
+
 </style>
 </head>
 <body>
@@ -305,7 +346,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.3.0">v1.3.0</span>
+  <span class="ver" title="Waymark, version v1.4.0">v1.4.0</span>
   <a class="top-btn" href="../" title="Back to your plan">&larr;<span class="t">&nbsp;Your plan</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
