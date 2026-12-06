@@ -427,7 +427,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.6.0">v1.6.0</span>
+  <span class="ver" title="Waymark, version v1.7.0">v1.7.0</span>
   <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Home</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
@@ -2430,7 +2430,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   // Where you start is kept in this browser only. The page fetches the map squares around it from this site (so the
   // site's host can tell roughly which 5 km area is being looked at, as with any page visit) and works the loops out here.
   // switched on once the map squares are published at /waymark-map/
-  const ROUTES_ON = false;
+  const ROUTES_ON = true;
   const RT = window.WaymarkRoutes, MAP = window.WaymarkMap, SKEY_START = 'waymark-start';
   const loadStart = () => { try { const v = JSON.parse(localStorage.getItem(SKEY_START) || 'null'); return v && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? { lat: v.lat, lon: v.lon, near: typeof v.near === 'string' ? v.near.slice(0, 80) : '' } : null; } catch (e) { return null; } };
   const saveStart = (v) => { try { if (v) localStorage.setItem(SKEY_START, JSON.stringify(v)); else localStorage.removeItem(SKEY_START); } catch (e) { /* kept for this visit only */ } };
