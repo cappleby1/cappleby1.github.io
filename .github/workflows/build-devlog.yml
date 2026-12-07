@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the pinned build tools
-        run: pip install --require-hashes --only-binary :all: -r _devlog/requirements.txt
+        run: pip install --require-hashes --only-binary ":all:" -r _devlog/requirements.txt
       - name: Build
         run: python _devlog/build.py
       - name: Commit if anything changed
