@@ -427,7 +427,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.7.0">v1.7.0</span>
+  <span class="ver" title="Waymark, version v1.8.0">v1.8.0</span>
   <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Home</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
@@ -600,7 +600,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   }
   function levels(goal, units) {
     const g = GOALS[goal];
-    return Object.entries(g.levels).map(([id, lv]) => ({ id, label: levelLabel(lv, units), weeks: goal === '5k' ? WEEKS_5K.length - lv.start : lv.weeks }));
+    return Object.entries(g.levels).map(([id, lv]) => ({ id, label: levelLabel(lv, units), weeks: goal === '5k' ? WEEKS_5K.length - lv.start : levelOf({ goal, level: id, units }).weeks }));
   }
 
   // ---------- paces: from a recent race by Riegel's formula, or effort words when there isn't one ----------
@@ -610,11 +610,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     tempo: 'Comfortably hard: a few words at a time', hard: 'Hard, but the same from the first rep to the last',
     hill: 'Strong up the hill, easy back down', stride: 'Quick and relaxed, not a sprint',
   };
+  // Riegel's formula (exponent 1.06) is right up to the half marathon, but recreational runners slow more than it
+  // says beyond that (Vickers & Vertosick 2016: marathon times at least 10 minutes too fast for half of them). So for
+  // marathon and ultra plans, time grows with exponent 1.11 past the half marathon; shorter plans are unchanged.
+  const HALF = 21097.5;
+  function predict(from, m, goalM) {
+    if (goalM <= HALF) return from.secs * Math.pow(m / from.m, 1.06);
+    const G = (d) => 1.06 * Math.log(Math.min(d, HALF)) + 1.11 * Math.log(Math.max(d, HALF) / HALF);
+    return from.secs * Math.exp(G(m) - G(from.m));
+  }
   function paces(s) {
     const g = GOALS[s.goal], goal = s.extras && s.extras.goalTime;
     const from = s.recent && s.recent.m > 0 && s.recent.secs > 0 ? s.recent : goal ? { m: g.race_m, secs: goal } : null;
     if (!from) return null;
-    const t = (m) => from.secs * Math.pow(m / from.m, 1.06);   // predicted time for m metres
+    const t = (m) => predict(from, m, g.race_m);   // predicted time for m metres
     const per = (m) => t(m) / (m / 1000);
     const race = per(g.race_m), marathon = per(42195);
     const out = { race, tempo: per(21097.5), hard: per(5000), easy: [marathon * 1.1, marathon * 1.25] };
@@ -637,10 +646,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   function levelOf(s) {
     const g = GOALS[s.goal], named = g.levels[s.level], x = s.extras || {}, gentle = x.build === 'gentle';
     const level = INTENSITY[x.intensity] || INTENSITY.balanced;
-    if (named && !gentle && level === INTENSITY.balanced) return named;
+    // a named level as it is, if its long runs grow no more than 10% a step and the runner's longest recent run
+    // (if given) is within reach of its first long run
+    const low = named && s.longest > 0 && (s.longest / 1000) * GROWTH_STD < named.long[0];
+    if (named && !gentle && level === INTENSITY.balanced && !low && stepsTo(named.long[0], named.long[1], s.units) <= buildsIn(named.weeks - g.taper - 1, 4)) return named;
     const base = Object.values(g.levels)[0];
     let L0, V0, peakL = base.long[1], peakV = base.vol[1];
-    if (named) { L0 = named.long[0]; V0 = named.vol[0]; peakL = named.long[1]; peakV = named.vol[1]; }
+    if (named) {
+      L0 = named.long[0]; V0 = named.vol[0]; peakL = named.long[1]; peakV = named.vol[1];
+      if (low) { const f = ((s.longest / 1000) * GROWTH_STD) / L0; L0 *= f; V0 = Math.max(8, V0 * f); }
+    }
     else {
       const c = s.current;
       L0 = c.long_m / 1000; V0 = c.week_m / 1000;
@@ -652,25 +667,49 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     peakL *= level.long; peakV *= level.vol;
     if (named) { L0 = Math.min(L0, peakL * 0.75); V0 = Math.min(V0, peakV * 0.75); }
     const slow = gentle || s.level === 'comeback', rate = slow ? 1.07 : 1.1, every = slow ? 3 : 4;
-    const K = Math.max(4, Math.ceil(Math.log(Math.max(peakL / L0, peakV / V0)) / Math.log(rate)) + 1);
+    const K = Math.max(4, Math.ceil(Math.log(Math.max(peakL / L0, peakV / V0)) / Math.log(rate)) + 1, stepsTo(L0, peakL, s.units));
     let B = 0;
     for (let k = 0; k < K; B++) if (B % every !== every - 1) k++;
     return { weeks: B + g.taper + 1, long: [L0, peakL], vol: [V0, peakV], every, growth: rate };
   }
+
+  // Long runs go up in tenths of a km (or mile), each no more than 10% on the last. stepsTo: how many build weeks
+  // that takes from L0 to the peak.
+  const stepKm = (units) => unitM(units) / 10000;
+  function nextLong(x, units) {
+    const st = stepKm(units);
+    return Math.max(x + st, Math.floor((x * GROWTH_STD) / st + 1e-9) * st);
+  }
+  const peakStep = (x, units) => roundHalf(x * 1000, units) / 1000;   // the peak: a whole or half km (mile)
+  const onStep = (x, units) => Math.max(stepKm(units), Math.round(x / stepKm(units)) * stepKm(units));
+  function stepsTo(L0, peak, units) {
+    let x = onStep(L0, units), k = 1;
+    const top = peakStep(peak, units);
+    while (x < top - 1e-9) { x = Math.min(top, nextLong(x, units)); k++; }
+    return k;
+  }
+  const buildsIn = (B, every) => Array.from({ length: B }, (_, i) => i).filter((i) => !(i % every === every - 1 && i !== B - 1)).length;
 
   // ---------- one week's shape, before dates: long run, the week's distance, what kind of week ----------
   function template(s) {
     const g = GOALS[s.goal], lv = levelOf(s), N = lv.weeks, T = g.taper, B = N - T - 1, every = lv.every || 4;
     const stepBack = (i) => i % every === every - 1 && i !== B - 1;
     const K = Array.from({ length: B }, (_, i) => i).filter((i) => !stepBack(i)).length;
-    const rL = Math.pow(lv.long[1] / lv.long[0], 1 / Math.max(1, K - 1));
     const rV = Math.pow(lv.vol[1] / lv.vol[0], 1 / Math.max(1, K - 1));
     const more = 1 + EXTRA_DAY * (s.days.length - g.days[0]);   // each run day past the fewest adds a little distance
     const out = [];
-    let k = 0, lastL = lv.long[0], lastV = lv.vol[0] * more;
+    // long runs: towards the peak evenly over the build weeks left, but never past the 10% step
+    const top = peakStep(lv.long[1], s.units);
+    let k = 0, lastL = onStep(lv.long[0], s.units), lastV = lv.vol[0] * more;
     for (let i = 0; i < B; i++) {
       if (stepBack(i)) out.push({ kind: 'easier', long: lastL * STEP_BACK, vol: lastV * STEP_BACK, i });
-      else { lastL = lv.long[0] * Math.pow(rL, k); lastV = lv.vol[0] * more * Math.pow(rV, k); k++; out.push({ kind: 'build', long: lastL, vol: lastV, i, k }); }
+      else {
+        if (k) {
+          const want = lastL * Math.pow(top / lastL, 1 / Math.max(1, K - k));
+          lastL = Math.min(top, nextLong(lastL, s.units), Math.max(lastL, onStep(want, s.units)));
+        }
+        lastV = lv.vol[0] * more * Math.pow(rV, k); k++; out.push({ kind: 'build', long: lastL, vol: lastV, i, k });
+      }
     }
     TAPER[T].forEach((f, j) => out.push({ kind: 'taper', long: lv.long[1] * f, vol: lv.vol[1] * more * f, i: B + j }));
     out.push({ kind: 'race', long: g.race_m / 1000, vol: 0, i: N - 1 });
@@ -744,7 +783,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       return out;
     }
     const longDate = dates.find((d) => weekday(d) === s.longDay) || dates[dates.length - 1];
-    const L = u(w.long * 1000), others = dates.filter((d) => d !== longDate);
+    const L = Math.round(onStep(w.long, s.units) * 1000), others = dates.filter((d) => d !== longDate);
     out[longDate] = longRun(L, w, s, p);
     let left = Math.max(0, w.vol * 1000 - L);
     // back-to-back: a shorter run the day after the long run (or the day before, if the day after isn't a run day),
@@ -807,6 +846,30 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   }
 
   // shorten easy runs in any week that would grow more than GROWTH over the biggest building week before it
+  // No long run more than 10% longer than the longest run of the 30 days before it (Frandsen et al. 2025: injuries
+  // rise past that). Runs from earlier weeks count, and the runner's own longest recent run if we know it; week 1
+  // isn't held back by its own shorter weekday runs.
+  function longestKnown(s) { return (s.current && s.current.long_m) || s.longest || 0; }
+  function capLong(weeks, shapes, s, p) {
+    const past = [], base = longestKnown(s);
+    if (base) past.push({ date: addDays(weeks[0].sessions[0] ? weeks[0].sessions[0].date : s.start, -1), m: base });
+    for (const w of weeks) {
+      for (const x of w.sessions) {
+        if (x.type !== 'long') continue;
+        const from = addDays(x.date, -30), top = Math.max(0, ...past.filter((y) => y.date >= from).map((y) => y.m));
+        if (!top || x.distance_m <= top * GROWTH_STD) continue;
+        const st = stepKm(s.units) * 1000, m = Math.round(Math.max(st, Math.floor((top * GROWTH_STD) / st + 1e-9) * st));
+        if (x.distance_m <= m) continue;
+        const shape = shapes[w.shape];
+        Object.assign(x, longRun(m, shape, s, p));
+        x.capped = true;
+      }
+      for (const x of w.sessions) if (x.type !== 'race' && x.distance_m) past.push({ date: x.date, m: x.distance_m });
+      w.distance_m = w.sessions.reduce((a, x) => a + (x.distance_m || 0), 0);
+      w.minutes = w.sessions.reduce((a, x) => a + x.minutes, 0);
+      w.long_m = Math.max(0, ...w.sessions.map((x) => (x.type === 'long' || x.type === 'race' ? x.distance_m || 0 : 0)));
+    }
+  }
   function capGrowth(weeks, shapes, s, p) {
     let most = 0;
     const GROWTH = levelOf(s).growth || GROWTH_STD;
@@ -854,6 +917,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       if (c.runs != null && !(Number.isInteger(c.runs) && c.runs >= 1 && c.runs <= 7)) return 'Runs a week is 1 to 7';
       if (s.level === 'comeback' && !(Number.isInteger(c.off) && c.off >= 1 && c.off <= 520)) return 'Tell us roughly how many weeks you’ve had off';
     }
+    if (s.longest != null && !(typeof s.longest === 'number' && s.longest >= 1000 && s.longest <= 120000)) return 'Your longest run lately doesn’t look right';
+    if (s.longest != null && s.goal === '5k') return 'The 5K plan doesn’t use your longest run';
     const x = s.extras;
     if (x != null) {
       if (typeof x !== 'object') return 'Those extras don’t look right';
@@ -902,7 +967,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     let seq = shapes.map((_, i) => i).slice(first, fivek ? WEEKS_5K.length : undefined), start = s.start, notes = [];
     if (fivek && x.walkWeeks) seq = [WEEKS_5K.length, WEEKS_5K.length + 1, ...seq];
     if (p && x.goalTime && s.recent && s.recent.m > 0) {
-      const predicted = s.recent.secs * Math.pow(GOALS[s.goal].race_m / s.recent.m, 1.06);
+      const predicted = predict(s.recent, GOALS[s.goal].race_m, GOALS[s.goal].race_m);
       if (x.goalTime < predicted * 0.95) notes.push('Your goal time is a big step on from your recent race. Train at the easy paces anyway, and see how the hard sessions feel.');
     }
     if (s.race) {
@@ -947,8 +1012,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         minutes: sessions.reduce((a, x) => a + x.minutes, 0),
       });
     });
-    if (!fivek) capGrowth(weeks, shapes, s, p);
-    for (const w of weeks) for (const y of w.sessions) { delete y.kind; delete y.share; }
+    if (!fivek) { capLong(weeks, shapes, s, p); capGrowth(weeks, shapes, s, p); }
+    for (const w of weeks) for (const y of w.sessions) { delete y.kind; delete y.share; delete y.capped; }
     if (x.strength) addStrength(weeks);
     if (x.cross != null) addCross(weeks, s, start);
     return { settings: s, goal: GOALS[s.goal].name, start, seq, weeks, paces: p, notes };
@@ -1784,6 +1849,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       start: isDate(s.start) ? s.start : today(), units: s.units === 'mi' ? 'mi' : 'km', repeats: ints(s.repeats, 0, 40, 20) };
     if (s.goal !== '5k') out.longDay = Number.isInteger(s.longDay) ? s.longDay : 6;
     if (isDate(s.race)) out.race = s.race;
+    if (s.goal !== '5k' && Number.isFinite(s.longest)) out.longest = s.longest;
     if (s.current && typeof s.current === 'object') {
       const c = s.current, cur = {};
       for (const k of ['week_m', 'long_m']) if (Number.isFinite(c[k])) cur[k] = c[k];
@@ -1906,7 +1972,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       st.current = { week_m: Math.round((+pick.week || 0) * U()), long_m: Math.round((+pick.long || 0) * U()) };
       if (pick.runs) st.current.runs = pick.runs;
       if (pick.level === 'comeback' && pick.off) st.current.off = pick.off;
-    }
+    } else if (!fivek && +pick.long > 0) st.longest = Math.round(+pick.long * U());
     const x = {};
     if (fivek && pick.walkWeeks) x.walkWeeks = true;
     if (!fivek) {
@@ -1927,6 +1993,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     const p = fresh(), u = s.units === 'mi' ? 1609.344 : 1000, half = (m) => String(Math.round((m / u) * 2) / 2);
     Object.assign(p, { step, goal: s.goal, units: s.units, level: s.level, days: [...s.days], longDay: s.longDay ?? 6,
       start: s.start > today() ? 'date' : 'now', startDate: s.start > today() ? s.start : '', race: s.race && s.race > today() ? s.race : '' });
+    if (s.longest) p.long = String(Math.round((s.longest / u) * 10) / 10);
     if (s.current) { p.week = half(s.current.week_m || 0); p.long = half(s.current.long_m || 0); p.runs = s.current.runs ?? null; p.off = s.current.off ?? null; }
     if (s.recent) {
       const v = RECENT.find(([m]) => +m === s.recent.m), t = Math.round(s.recent.secs), hh = Math.floor(t / 3600);
@@ -1993,6 +2060,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
             h('p', { class: 'label' }, 'Runs a week, usually (optional)'), choice('Runs a week', [1, 2, 3, 4, 5, 6, 7].map((n) => [n, String(n)]), (v) => v === pick.runs, (v) => { pick.runs = pick.runs === v ? null : v; }));
           if (pick.level === 'comeback') out.push(h('p', { class: 'label' }, 'How long were you off?'), choice('Time off', OFF.map(([v, t]) => [v, t]), (v) => v === pick.off, (v) => { pick.off = v; }));
         } else if (pick.level) {
+          const lg = PRESETS[pick.goal][1].map((km) => (units === 'mi' ? Math.max(1, Math.round(km / 1.609344)) : km));
+          out.push(numIn('Your longest run in the last month or so? (optional)', 'long', lg, uWord()),
+            h('p', { class: 'dim small' }, 'Long runs grow by no more than 10% at a time, so the plan starts from this if it’s shorter than the plan’s first long run.'));
           out.push(h('p', { class: 'dim', style: 'margin-top:14px' }, `Not there yet? Try the ${SHORT[GOAL_ORDER[GOAL_ORDER.indexOf(pick.goal) - 1]]} plan first, or pick “I run regularly” and put in your numbers.`));
         }
         out.push(h('p', { class: 'label' }, 'A recent race, for paces (optional)'),
@@ -2071,7 +2141,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     return [
       h('div', { class: 'sum' },
         row('Goal', `${SHORT[pick.goal]} · ${units === 'mi' ? 'miles' : 'kilometres'}`, 0),
-        row('Starting point', `${sp.label || ''}${st.current ? ` · ${P.fmtDist(st.current.week_m, units)} a week, longest ${P.fmtDist(st.current.long_m, units)}` : ''}`, 2),
+        row('Starting point', `${sp.label || ''}${st.current ? ` · ${P.fmtDist(st.current.week_m, units)} a week, longest ${P.fmtDist(st.current.long_m, units)}` : st.longest ? ` · longest run ${P.fmtDist(st.longest, units)}` : ''}`, 2),
         row('Your week', `${st.days.map((d) => WD[d]).join(', ')}${fivek ? '' : ` · long run ${WD_LONG[st.longDay]}`}${x.weekdayMax ? ` · weekdays under ${x.weekdayMax} min` : ''}`, 3),
         row('Dates', `${niceDate(first.date)} to ${last.type === 'race' ? 'race day ' : ''}${niceDate(last.date)} · ${plan.weeks.length} weeks`, 4),
         row('Extras', extras.length ? extras.join(', ') : 'none', 5)),
