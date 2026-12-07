@@ -1,4 +1,4 @@
-# Build-only tools for the devlog (never loaded by the site). Pinned with hashes: read the
+# Build-only tools for the Catlog (never loaded by the site). Pinned with hashes: read the
 # changes before bumping, and pick releases at least two weeks old.
 markdown==3.11.3 \
     --hash=sha256:e1a31a112232504d753e5c01bb8c2de90d3f0ba986b063e10770cf7695b09e73

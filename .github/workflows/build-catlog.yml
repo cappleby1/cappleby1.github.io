@@ -1,21 +1,21 @@
-# Builds the devlog (devlog/, its RSS feed, and its blocks in sitemap.xml and llms.txt) from _devlog/
+# Builds the Catlog (catlog/, its RSS feed, and its blocks in sitemap.xml and llms.txt) from _catlog/
 # whenever a post, picture, template or the script changes, and commits the result.
-name: Build devlog
+name: Build Catlog
 
 on:
   push:
     branches: [main]
     paths:
-      - "_devlog/**"
-      - "CSS/devlog.css"
-      - ".github/workflows/build-devlog.yml"
+      - "_catlog/**"
+      - "CSS/catlog.css"
+      - ".github/workflows/build-catlog.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-devlog
+  group: build-catlog
   cancel-in-progress: false
 
 jobs:
@@ -27,20 +27,20 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the pinned build tools
-        run: pip install --require-hashes --only-binary ":all:" -r _devlog/requirements.txt
+        run: pip install --require-hashes --only-binary ":all:" -r _catlog/requirements.txt
       - name: Build
-        run: python _devlog/build.py
+        run: python _catlog/build.py
       - name: Commit if anything changed
         run: |
           git add -A sitemap.xml llms.txt
-          # devlog/ may not exist (no posts yet) or may just have been removed (last post unpublished).
-          if [ -d devlog ] || [ -n "$(git ls-files devlog)" ]; then git add -A devlog; fi
+          # catlog/ may not exist (no posts yet) or may just have been removed (last post unpublished).
+          if [ -d catlog ] || [ -n "$(git ls-files catlog)" ]; then git add -A catlog; fi
           if git diff --cached --quiet; then
             echo "Nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Devlog: rebuild from ${GITHUB_SHA::7}"
+          git commit -m "Catlog: rebuild from ${GITHUB_SHA::7}"
           git pull --rebase
           git push

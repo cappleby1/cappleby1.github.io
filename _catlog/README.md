@@ -1,16 +1,16 @@
-# Devlog
+# Catlog
 
-Posts for [cappleby.online/devlog](https://cappleby.online/devlog/). Jekyll skips this folder (it starts with `_`), so
-nothing here is served. `build.py` turns it into `devlog/`, `devlog/feed.xml` and the marked devlog blocks in
-`sitemap.xml` and `llms.txt`. The **Build devlog** workflow runs it on every push that touches this folder and commits
+Posts for [cappleby.online/catlog](https://cappleby.online/catlog/). Jekyll skips this folder (it starts with `_`), so
+nothing here is served. `build.py` turns it into `catlog/`, `catlog/feed.xml` and the marked Catlog blocks in
+`sitemap.xml` and `llms.txt`. The **Build Catlog** workflow runs it on every push that touches this folder and commits
 the result, so pushing a post publishes it.
 
-`devlog/` is rewritten on every build: never edit it by hand.
+`catlog/` is rewritten on every build: never edit it by hand.
 
 ## Writing a post
 
 Add `posts/YYYY-MM-DD-some-slug.md`. The date in the name is the post date and the rest is its address
-(`/devlog/some-slug/`).
+(`/catlog/some-slug/`).
 
 ```markdown
 ---
@@ -50,12 +50,12 @@ address (`email`). It can't spot these, so check them yourself:
 ## Building by hand
 
 ```bash
-python3 -m venv /tmp/devlog-venv
-/tmp/devlog-venv/bin/pip install --require-hashes --only-binary :all: -r _devlog/requirements.txt
-/tmp/devlog-venv/bin/python _devlog/build.py --preview /tmp/devlog-preview   # drafts included
-python3 -m http.server -d /tmp/devlog-preview                               # then open localhost:8000/devlog/
-/tmp/devlog-venv/bin/python _devlog/build.py          # build for real (the workflow does this on push)
-/tmp/devlog-venv/bin/python _devlog/build.py --check  # is the built devlog up to date?
+python3 -m venv /tmp/catlog-venv
+/tmp/catlog-venv/bin/pip install --require-hashes --only-binary :all: -r _catlog/requirements.txt
+/tmp/catlog-venv/bin/python _catlog/build.py --preview /tmp/catlog-preview   # drafts included
+python3 -m http.server -d /tmp/catlog-preview                               # then open localhost:8000/catlog/
+/tmp/catlog-venv/bin/python _catlog/build.py          # build for real (the workflow does this on push)
+/tmp/catlog-venv/bin/python _catlog/build.py --check  # is the built Catlog up to date?
 ```
 
 The packages in `requirements.txt` are pinned with hashes. Read the changes before bumping them, and pick releases at

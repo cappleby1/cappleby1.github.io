@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#0b1626">
   <link rel="canonical" href="{{url}}">
   <link rel="sitemap" type="application/xml" href="https://cappleby.online/sitemap.xml">
-  <link rel="alternate" type="application/rss+xml" title="Cat’s Corner devlog" href="https://cappleby.online/devlog/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Catlog" href="https://cappleby.online/catlog/feed.xml">
 
   <!-- Social / link previews -->
   <meta property="og:type" content="website">
@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/CSS/style.css">
-  <link rel="stylesheet" href="/CSS/devlog.css">
+  <link rel="stylesheet" href="/CSS/catlog.css">
 </head>
 <body>
 
@@ -47,7 +47,7 @@
     <div class="header-right">
       <nav class="site-nav" aria-label="Main">
         <a href="/portfolio.html" class="btn btn-ghost">Portfolio</a>
-        <a href="/devlog/" class="btn btn-ghost"{{devlog_current}}>Devlog</a>
+        <a href="/catlog/" class="btn btn-ghost"{{catlog_current}}>Catlog</a>
         <a href="https://github.com/cappleby1" class="btn btn-soft">GitHub</a>
         <a href="https://ko-fi.com/catappleby" class="btn btn-soft" target="_blank" rel="noopener noreferrer">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M16 8h2a3 3 0 0 1 0 6h-2"/><path d="M9.5 14.4l-2.4-2.3a1.5 1.5 0 0 1 2.4-1.9 1.5 1.5 0 0 1 2.4 1.9z" fill="#FF5E5B" stroke="none"/></svg>
@@ -73,7 +73,7 @@
   <main class="wrap">
     <section class="dl-intro">
       <div>
-        <h1>Devlog</h1>
+        <h1>Catlog</h1>
         <p>Notes from building small, cosy things: how they work, what went wrong, and what I’d do differently.</p>
         <div class="filters" role="group" aria-label="Show posts about">
 {{filters}}
@@ -102,20 +102,20 @@
 
     <div class="feed-strip">
       <span>Follow along with the RSS feed: no account needed, nothing tracked.</span>
-      <a class="btn btn-soft" href="/devlog/feed.xml">RSS feed</a>
+      <a class="btn btn-soft" href="/catlog/feed.xml">RSS feed</a>
     </div>
   </main>
 
   <footer class="wrap site-footer">
     <span>Made by Catherine Appleby, {{year}}</span>
     <span class="footer-links">
-      <a href="/devlog/feed.xml">RSS feed</a>
+      <a href="/catlog/feed.xml">RSS feed</a>
       <a href="https://github.com/cappleby1">github.com/cappleby1</a>
       <a href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer">ko-fi.com/catappleby</a>
     </span>
   </footer>
 
   <script src="/script.js"></script>
-  <script src="/devlog.js"></script>
+  <script src="/catlog.js"></script>
 </body>
 </html>

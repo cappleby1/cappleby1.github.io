@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build the Cat's Corner devlog from _devlog/posts/*.md.
+"""Build the Catlog from _catlog/posts/*.md.
 
-    python3 _devlog/build.py              build into devlog/, feed, sitemap and llms.txt
-    python3 _devlog/build.py --check      exit 1 if the built files are out of date
-    python3 _devlog/build.py --preview D  copy the site to D and build there, drafts included
+    python3 _catlog/build.py              build into catlog/, feed, sitemap and llms.txt
+    python3 _catlog/build.py --check      exit 1 if the built files are out of date
+    python3 _catlog/build.py --preview D  copy the site to D and build there, drafts included
 
-devlog/ belongs to this script: it is wiped and rewritten on every build, so never edit it by hand.
-Needs the pinned packages in _devlog/requirements.txt. See _devlog/README.md for writing posts.
+catlog/ belongs to this script: it is wiped and rewritten on every build, so never edit it by hand.
+Needs the pinned packages in _catlog/requirements.txt. See _catlog/README.md for writing posts.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from pygments.token import Comment, Keyword, Name, Number, Operator, String
 from pygments.util import ClassNotFound
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "_devlog"
+SRC = ROOT / "_catlog"
 SITE = "https://cappleby.online"
 DEFAULT_IMAGE = "/Images/little-line.jpg"
 
@@ -204,11 +204,11 @@ def render_body(post: dict, images: dict) -> str:
         if src.startswith("img/"):
             name = src[4:]
             if name not in images:
-                raise BuildError(f"{post['where']}: no image _devlog/img/{name}")
-            src = f"/devlog/img/{name}"
+                raise BuildError(f"{post['where']}: no image _catlog/img/{name}")
+            src = f"/catlog/img/{name}"
             size = images[name]["size"]
         elif src.startswith(("http://", "https://")):
-            raise BuildError(f"{post['where']}: put images in _devlog/img, not on other sites ({src})")
+            raise BuildError(f"{post['where']}: put images in _catlog/img, not on other sites ({src})")
         else:
             size = None
         tag = f'<img src="{src}" alt="{attrs.get("alt", "")}"'
@@ -263,11 +263,11 @@ def strip_metadata(data: bytes, ext: str, name: str) -> bytes:
     """Drop EXIF, XMP, IPTC and text chunks (camera, time and location) and keep the picture."""
     if ext in (".jpg", ".jpeg"):
         if data[:2] != b"\xff\xd8":
-            raise BuildError(f"_devlog/img/{name} is not a JPEG")
+            raise BuildError(f"_catlog/img/{name} is not a JPEG")
         out, i = bytearray(data[:2]), 2
         while i < len(data):
             if data[i] != 0xFF:
-                raise BuildError(f"_devlog/img/{name}: could not read this JPEG")
+                raise BuildError(f"_catlog/img/{name}: could not read this JPEG")
             marker = data[i + 1]
             if marker == 0xDA:  # start of scan: the rest is the picture
                 out += data[i:]
@@ -310,7 +310,7 @@ def load_images() -> dict:
             continue
         ext = path.suffix.lower()
         if ext not in IMAGE_TYPES or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", path.name):
-            raise BuildError(f"_devlog/img/{path.name}: use .jpg, .png, .gif, .webp or .svg, "
+            raise BuildError(f"_catlog/img/{path.name}: use .jpg, .png, .gif, .webp or .svg, "
                              "named in lower case without spaces")
         data = strip_metadata(path.read_bytes(), ext, path.name)
         images[path.name] = {"data": data, "size": image_size(data, ext)}
@@ -333,7 +333,7 @@ def json_ld(data: dict) -> str:
 
 def meta_line(post: dict, link_tag: bool = False) -> str:
     name = esc(TAGS[post["tag"]]["name"])
-    chip = (f'<a class="chip" href="/devlog/#{post["tag"]}">{name}</a>' if link_tag
+    chip = (f'<a class="chip" href="/catlog/#{post["tag"]}">{name}</a>' if link_tag
             else f'<span class="chip">{name}</span>')
     return (f'{chip}<time datetime="{post["date"].isoformat()}">{long_date(post["date"])}</time>'
             f'<span class="mins">{post["minutes"]} min read</span>')
@@ -342,12 +342,12 @@ def meta_line(post: dict, link_tag: bool = False) -> str:
 def post_image(post: dict, fallback: str = DEFAULT_IMAGE) -> tuple[str, str]:
     """The post's own picture, else its project's, else `fallback` (pass "" for none)."""
     if post["image"]:
-        return f"/devlog/{post['image']}", post["image_alt"]
+        return f"/catlog/{post['image']}", post["image_alt"]
     return TAGS[post["tag"]].get("image", fallback), ""
 
 
 def common(year: int) -> dict:
-    return {"year": str(year), "devlog_current": ' aria-current="page"'}
+    return {"year": str(year), "catlog_current": ' aria-current="page"'}
 
 
 def render_index(posts: list, template: str, year: int) -> str:
@@ -359,7 +359,7 @@ def render_index(posts: list, template: str, year: int) -> str:
     src, alt = post_image(first, fallback="")
     art = (f'<img src="{src}" alt="{esc(alt)}">' if src else
            f'<span class="media-empty-name">{esc(TAGS[first["tag"]]["name"])}</span>')
-    featured = f'''    <a class="card featured" href="/devlog/{first["slug"]}/" data-tag="{first["tag"]}">
+    featured = f'''    <a class="card featured" href="/catlog/{first["slug"]}/" data-tag="{first["tag"]}">
       <div class="post-art">{art}</div>
       <div class="featured-text">
         <p class="meta">{meta_line(first)}</p>
@@ -368,24 +368,24 @@ def render_index(posts: list, template: str, year: int) -> str:
         <span class="btn btn-main">Read it</span>
       </div>
     </a>'''
-    cards = "\n".join(f'''      <a class="card post-card" href="/devlog/{p["slug"]}/" data-tag="{p["tag"]}">
+    cards = "\n".join(f'''      <a class="card post-card" href="/catlog/{p["slug"]}/" data-tag="{p["tag"]}">
         <p class="meta">{meta_line(p)}</p>
         <h3>{p["title_html"]}</h3>
         <p>{p["summary_html"]}</p>
       </a>''' for p in posts[1:])
     description = "Build notes from Catherine Appleby: how Little Line, Waymark and her other small, cosy apps work."
     ld = {
-        "@context": "https://schema.org", "@type": "Blog", "@id": f"{SITE}/devlog/#blog",
-        "name": "Cat’s Corner devlog", "url": f"{SITE}/devlog/", "inLanguage": "en-GB",
+        "@context": "https://schema.org", "@type": "Blog", "@id": f"{SITE}/catlog/#blog",
+        "name": "Catlog", "url": f"{SITE}/catlog/", "inLanguage": "en-GB",
         "description": description, "author": {"@id": f"{SITE}/#person"},
         "isPartOf": {"@id": f"{SITE}/#website"},
-        "blogPost": [{"@type": "BlogPosting", "headline": p["title_text"], "url": f"{SITE}/devlog/{p['slug']}/",
+        "blogPost": [{"@type": "BlogPosting", "headline": p["title_text"], "url": f"{SITE}/catlog/{p['slug']}/",
                       "datePublished": p["date"].isoformat()} for p in posts],
     }
     og_src, og_alt = post_image(first)
     return fill(template, {
-        **common(year), "page_title": "Devlog – Cat’s Corner", "description": esc(description),
-        "url": f"{SITE}/devlog/", "og_title": "Cat’s Corner devlog", "og_image": SITE + og_src,
+        **common(year), "page_title": "Catlog – Cat’s Corner", "description": esc(description),
+        "url": f"{SITE}/catlog/", "og_title": "Catlog", "og_image": SITE + og_src,
         "og_image_alt": esc(og_alt or "Cat’s Corner"), "json_ld": json_ld(ld),
         "filters": "\n".join(filters), "featured": featured, "cards": cards,
     })
@@ -393,7 +393,7 @@ def render_index(posts: list, template: str, year: int) -> str:
 
 def render_post(post: dict, older, newer, template: str, year: int) -> str:
     tag = TAGS[post["tag"]]
-    url = f"{SITE}/devlog/{post['slug']}/"
+    url = f"{SITE}/catlog/{post['slug']}/"
     src, alt = post_image(post)
     changed = post["updated"] or post["date"]
     updated = ""
@@ -411,19 +411,19 @@ def render_post(post: dict, older, newer, template: str, year: int) -> str:
 '''
     pager = []
     if older:
-        pager.append(f'        <a class="older" href="/devlog/{older["slug"]}/">← Older<span>{older["title_html"]}</span></a>')
+        pager.append(f'        <a class="older" href="/catlog/{older["slug"]}/">← Older<span>{older["title_html"]}</span></a>')
     if newer:
-        pager.append(f'        <a class="newer" href="/devlog/{newer["slug"]}/">Newer →<span>{newer["title_html"]}</span></a>')
+        pager.append(f'        <a class="newer" href="/catlog/{newer["slug"]}/">Newer →<span>{newer["title_html"]}</span></a>')
     ld = {
         "@context": "https://schema.org", "@type": "BlogPosting", "@id": f"{url}#post",
         "headline": post["title_text"], "description": post["summary_text"], "url": url,
         "mainEntityOfPage": url, "inLanguage": "en-GB", "image": SITE + src,
         "datePublished": post["date"].isoformat(), "dateModified": changed.isoformat(),
         "author": {"@id": f"{SITE}/#person"}, "publisher": {"@id": f"{SITE}/#person"},
-        "isPartOf": {"@id": f"{SITE}/devlog/#blog"}, "about": tag["name"],
+        "isPartOf": {"@id": f"{SITE}/catlog/#blog"}, "about": tag["name"],
     }
     return fill(template, {
-        **common(year), "page_title": f"{esc(post['title_text'])} – Cat’s Corner devlog",
+        **common(year), "page_title": f"{esc(post['title_text'])} – Catlog",
         "description": esc(post["summary_text"]), "url": url, "og_title": esc(post["title_text"]),
         "og_image": SITE + src, "og_image_alt": esc(alt or tag["name"]), "json_ld": json_ld(ld),
         "date_iso": post["date"].isoformat(), "updated_iso": changed.isoformat(),
@@ -443,7 +443,7 @@ def render_feed(posts: list) -> str:
 
     items = []
     for p in posts:
-        url = f"{SITE}/devlog/{p['slug']}/"
+        url = f"{SITE}/catlog/{p['slug']}/"
         content = absolute(p["body"]).replace("]]>", "]]]]><![CDATA[>")
         items.append(f"""    <item>
       <title>{esc(p["title_text"])}</title>
@@ -458,9 +458,9 @@ def render_feed(posts: list) -> str:
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
-    <title>Cat’s Corner devlog</title>
-    <link>{SITE}/devlog/</link>
-    <atom:link href="{SITE}/devlog/feed.xml" rel="self" type="application/rss+xml"/>
+    <title>Catlog</title>
+    <link>{SITE}/catlog/</link>
+    <atom:link href="{SITE}/catlog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Build notes from Catherine Appleby: how Little Line, Waymark and her other small, cosy apps work.</description>
     <language>en-gb</language>
     <lastBuildDate>{rfc822(newest)}</lastBuildDate>
@@ -470,12 +470,12 @@ def render_feed(posts: list) -> str:
 """
 
 
-# ---------- sitemap and llms.txt (only the devlog's own marked block is touched) ----------
+# ---------- sitemap and llms.txt (only the Catlog's own marked block is touched) ----------
 
 def replace_block(text: str, start: str, end: str, block: str, before: str, where: str) -> str:
     pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n?", re.S)
     if text.count(start) > 1 or text.count(end) > 1:
-        raise BuildError(f"{where}: the devlog markers appear more than once; tidy it by hand")
+        raise BuildError(f"{where}: the Catlog markers appear more than once; tidy it by hand")
     if pattern.search(text):
         return pattern.sub(lambda m: block, text)
     if not block:
@@ -489,23 +489,23 @@ def replace_block(text: str, start: str, end: str, block: str, before: str, wher
 def update_sitemap(text: str, posts: list) -> str:
     block = ""
     if posts:
-        rows = [("devlog/", max((p["updated"] or p["date"]) for p in posts))]
-        rows += [(f"devlog/{p['slug']}/", p["updated"] or p["date"]) for p in posts]
+        rows = [("catlog/", max((p["updated"] or p["date"]) for p in posts))]
+        rows += [(f"catlog/{p['slug']}/", p["updated"] or p["date"]) for p in posts]
         urls = "".join(f"  <url>\n    <loc>{SITE}/{loc}</loc>\n    <lastmod>{d.isoformat()}</lastmod>\n  </url>\n"
                        for loc, d in rows)
-        block = f"  <!-- devlog:start (written by _devlog/build.py) -->\n{urls}  <!-- devlog:end -->\n"
-    return replace_block(text, "  <!-- devlog:start", "<!-- devlog:end -->", block, "</urlset>", "sitemap.xml")
+        block = f"  <!-- catlog:start (written by _catlog/build.py) -->\n{urls}  <!-- catlog:end -->\n"
+    return replace_block(text, "  <!-- catlog:start", "<!-- catlog:end -->", block, "</urlset>", "sitemap.xml")
 
 
 def update_llms(text: str, posts: list) -> str:
     block = ""
     if posts:
-        lines = "".join(f"- [{p['title_text']}]({SITE}/devlog/{p['slug']}/): {p['summary_text']} "
+        lines = "".join(f"- [{p['title_text']}]({SITE}/catlog/{p['slug']}/): {p['summary_text']} "
                         f"({TAGS[p['tag']]['name']}, {long_date(p['date'])})\n" for p in posts)
-        block = (f"<!-- devlog:start (written by _devlog/build.py) -->\n## Devlog\n\n"
-                 f"Build notes about the projects, newest first. RSS: {SITE}/devlog/feed.xml\n\n"
-                 f"{lines}<!-- devlog:end -->\n\n")
-    return replace_block(text, "<!-- devlog:start", "<!-- devlog:end -->\n\n", block, "## Skills", "llms.txt")
+        block = (f"<!-- catlog:start (written by _catlog/build.py) -->\n## Catlog\n\n"
+                 f"Build notes about the projects, newest first. RSS: {SITE}/catlog/feed.xml\n\n"
+                 f"{lines}<!-- catlog:end -->\n\n")
+    return replace_block(text, "<!-- catlog:start", "<!-- catlog:end -->\n\n", block, "## Skills", "llms.txt")
 
 
 # ---------- build ----------
@@ -527,12 +527,12 @@ def build(root: Path, drafts: bool) -> int:
         p["title_text"], p["summary_text"] = plain(p["title_html"]), plain(p["summary_html"])
         if p["image"]:
             if not p["image"].startswith("img/") or p["image"][4:] not in images:
-                raise BuildError(f"{p['where']}: image should be img/<a file in _devlog/img>")
+                raise BuildError(f"{p['where']}: image should be img/<a file in _catlog/img>")
             if not p["image_alt"]:
                 raise BuildError(f"{p['where']}: add image_alt to say what the image shows")
         p["body"] = render_body(p, images)
 
-    out = root / "devlog"
+    out = root / "catlog"
     if out.exists():
         shutil.rmtree(out)
     if posts:
@@ -547,7 +547,7 @@ def build(root: Path, drafts: bool) -> int:
             (out / p["slug"]).mkdir()
             (out / p["slug"] / "index.html").write_text(render_post(p, older, newer, post_t, year), encoding="utf-8")
         (out / "feed.xml").write_text(render_feed(posts), encoding="utf-8")
-        used = {n for n in images if any(f"/devlog/img/{n}" in p["body"] or p["image"] == f"img/{n}" for p in posts)}
+        used = {n for n in images if any(f"/catlog/img/{n}" in p["body"] or p["image"] == f"img/{n}" for p in posts)}
         if used:
             (out / "img").mkdir()
             for n in sorted(used):
@@ -560,11 +560,11 @@ def build(root: Path, drafts: bool) -> int:
 
 
 def copy_site(dest: Path):
-    shutil.copytree(ROOT, dest, ignore=shutil.ignore_patterns(".git", "_devlog", ".DS_Store"), dirs_exist_ok=True)
+    shutil.copytree(ROOT, dest, ignore=shutil.ignore_patterns(".git", "_catlog", ".DS_Store"), dirs_exist_ok=True)
 
 
 def differs(a: Path, b: Path) -> list:
-    cmp = filecmp.dircmp(a, b, ignore=[".git", "_devlog", ".DS_Store"])
+    cmp = filecmp.dircmp(a, b, ignore=[".git", "_catlog", ".DS_Store"])
     out = [str(Path(cmp.left).relative_to(a) / n) for n in cmp.left_only + cmp.right_only]
     _, mismatch, errors = filecmp.cmpfiles(a, b, cmp.common_files, shallow=False)
     out += [str(Path(cmp.left).relative_to(a) / n) for n in mismatch + errors]
@@ -575,7 +575,7 @@ def differs(a: Path, b: Path) -> list:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="fail if devlog/, sitemap.xml or llms.txt are out of date")
+    ap.add_argument("--check", action="store_true", help="fail if catlog/, sitemap.xml or llms.txt are out of date")
     ap.add_argument("--preview", metavar="DIR", help="build a copy of the site in DIR, drafts included")
     args = ap.parse_args()
     try:
@@ -590,16 +590,16 @@ def main() -> int:
             with tempfile.TemporaryDirectory() as tmp:
                 copy_site(Path(tmp))
                 build(Path(tmp), drafts=False)
-                stale = [d for d in differs(ROOT, Path(tmp)) if d.startswith("devlog") or d in ("sitemap.xml", "llms.txt")]
+                stale = [d for d in differs(ROOT, Path(tmp)) if d.startswith("catlog") or d in ("sitemap.xml", "llms.txt")]
             if stale:
-                print("Out of date, run python3 _devlog/build.py:\n  " + "\n  ".join(sorted(stale)))
+                print("Out of date, run python3 _catlog/build.py:\n  " + "\n  ".join(sorted(stale)))
                 return 1
-            print("Devlog is up to date.")
+            print("Catlog is up to date.")
         else:
             n = build(ROOT, drafts=False)
-            print(f"Built {n} post(s)." if n else "No published posts yet: devlog/ is not built.")
+            print(f"Built {n} post(s)." if n else "No published posts yet: catlog/ is not built.")
     except BuildError as e:
-        print(f"Devlog build stopped: {e}", file=sys.stderr)
+        print(f"Catlog build stopped: {e}", file=sys.stderr)
         return 1
     return 0
 

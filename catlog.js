@@ -1,4 +1,4 @@
-// Cat’s Corner – Devlog: project filters on the front page (#waymark etc.) and Copy buttons on code blocks.
+// Cat’s Corner – Catlog: project filters on the front page (#waymark etc.) and Copy buttons on code blocks.
 (function () {
   // ---- Filters ----
   const filters = Array.from(document.querySelectorAll('.filter'));
