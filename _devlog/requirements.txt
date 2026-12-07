@@ -1,0 +1,6 @@
+# Build-only tools for the devlog (never loaded by the site). Pinned with hashes: read the
+# changes before bumping, and pick releases at least two weeks old.
+markdown==3.11.3 \
+    --hash=sha256:e1a31a112232504d753e5c01bb8c2de90d3f0ba986b063e10770cf7695b09e73
+pygments==2.21.0 \
+    --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9

@@ -1,0 +1,44 @@
+# Builds the devlog (devlog/, its RSS feed, and its blocks in sitemap.xml and llms.txt) from _devlog/
+# whenever a post, picture, template or the script changes, and commits the result.
+name: Build devlog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "_devlog/**"
+      - "CSS/devlog.css"
+      - ".github/workflows/build-devlog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-devlog
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the pinned build tools
+        run: pip install --require-hashes --only-binary :all: -r _devlog/requirements.txt
+      - name: Build
+        run: python _devlog/build.py
+      - name: Commit if anything changed
+        run: |
+          git add -A devlog sitemap.xml llms.txt
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Devlog: rebuild from ${GITHUB_SHA::7}"
+          git pull --rebase
+          git push

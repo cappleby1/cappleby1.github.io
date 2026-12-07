@@ -1,0 +1,608 @@
+#!/usr/bin/env python3
+"""Build the Cat's Corner devlog from _devlog/posts/*.md.
+
+    python3 _devlog/build.py              build into devlog/, feed, sitemap and llms.txt
+    python3 _devlog/build.py --check      exit 1 if the built files are out of date
+    python3 _devlog/build.py --preview D  copy the site to D and build there, drafts included
+
+devlog/ belongs to this script: it is wiped and rewritten on every build, so never edit it by hand.
+Needs the pinned packages in _devlog/requirements.txt. See _devlog/README.md for writing posts.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import email.utils
+import filecmp
+import html
+import json
+import math
+import re
+import shutil
+import struct
+import sys
+import tempfile
+from pathlib import Path
+
+import markdown
+from pygments.lexers import get_lexer_by_name
+from pygments.token import Comment, Keyword, Name, Number, Operator, String
+from pygments.util import ClassNotFound
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "_devlog"
+SITE = "https://cappleby.online"
+DEFAULT_IMAGE = "/Images/little-line.jpg"
+
+FLAG = '<path d="M7 21V4"/><path d="M7 5h11l-3 4 3 4H7"/>'
+TRAIN = '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/>'
+
+# Project tags, in the order the filters show. "try" adds a card after the post linking to a public app.
+TAGS = {
+    "little-line": {"name": "Little Line", "image": "/Images/little-line.jpg",
+                    "try": ("Try Little Line", "A cosy focus timer where every session is a train trip.",
+                            "/little-line/", "Open Little Line", TRAIN)},
+    "waymark": {"name": "Waymark", "image": "/Images/waymark.jpg",
+                "try": ("Try Waymark", "Free running plans from 5K to 50 miles. Nothing leaves your device.",
+                        "/waymark/", "Open Waymark", FLAG)},
+    "pulse": {"name": "Pulse"},
+    "home-server": {"name": "Home server"},
+    "watch": {"name": "Watch"},
+    "mac": {"name": "Mac"},
+    "games": {"name": "Games"},
+    "site": {"name": "Cat’s Corner"},
+}
+
+FIELDS = {"title", "summary", "tag", "date", "updated", "image", "image_alt", "slug", "draft", "allow"}
+
+# Things that must never reach the public site. A post can skip a check with `allow: name, name`.
+CHECKS = {
+    "token": re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|\bsk-[A-Za-z0-9_-]{20,}|xox[abprs]-|-----BEGIN [A-Z ]*PRIVATE KEY"),
+    "secret": re.compile(r"\b[A-Z][A-Z0-9_]*(?:PIN|TOKEN|SECRET|PASSWORD|API_KEY)\s*[=:]\s*['\"]?[^\s'\"<]{3,}"),
+    "private-ip": re.compile(r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}\b"),
+    "tailnet": re.compile(r"\.ts\.net\b|(?:https?://|ssh\s+)homeserver\b|\bhomeserver:\d"),
+    "email": re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.I),
+}
+
+IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"}
+
+
+class BuildError(Exception):
+    pass
+
+
+# ---------- posts ----------
+
+def esc(s: str) -> str:
+    return html.escape(s, quote=True)
+
+
+def long_date(d: dt.date) -> str:
+    return f"{d.day} {d:%B %Y}"
+
+
+def read_post(path: Path) -> dict:
+    where = path.relative_to(ROOT)
+    m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})-([a-z0-9-]+)\.md", path.name)
+    if not m:
+        raise BuildError(f"{where}: name it YYYY-MM-DD-some-slug.md (lower case, digits and hyphens)")
+    text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    fm = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not fm:
+        raise BuildError(f"{where}: start with a --- block holding title, summary and tag")
+    meta = {}
+    for n, line in enumerate(fm.group(1).splitlines(), 2):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, sep, value = line.partition(":")
+        key = key.strip()
+        if not sep or key not in FIELDS:
+            raise BuildError(f"{where}:{n}: expected one of {', '.join(sorted(FIELDS))} then a colon")
+        meta[key] = value.strip()
+    for key in ("title", "summary", "tag"):
+        if not meta.get(key):
+            raise BuildError(f"{where}: missing {key}")
+    if meta["tag"] not in TAGS:
+        raise BuildError(f"{where}: tag must be one of {', '.join(TAGS)}")
+
+    def date(key, default=None):
+        raw = meta.get(key, default)
+        if raw is None:
+            return None
+        try:
+            return dt.date.fromisoformat(raw)
+        except ValueError:
+            raise BuildError(f"{where}: {key} must look like 2026-12-03") from None
+
+    slug = meta.get("slug", m.group(2))
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or slug in {"img", "feed.xml"}:
+        raise BuildError(f"{where}: slug must be lower case letters, digits and hyphens")
+    post = {
+        "path": path, "where": where, "slug": slug, "tag": meta["tag"],
+        "title": meta["title"], "summary": meta["summary"],
+        "date": date("date", m.group(1)), "draft": meta.get("draft", "").lower() in {"true", "yes"},
+        "image": meta.get("image", ""), "image_alt": meta.get("image_alt", ""),
+        "allow": {a.strip() for a in meta.get("allow", "").split(",") if a.strip()},
+        "source": text[fm.end():],
+    }
+    post["updated"] = date("updated")
+    if post["updated"] and post["updated"] < post["date"]:
+        raise BuildError(f"{where}: updated is before date")
+    unknown = post["allow"] - CHECKS.keys()
+    if unknown:
+        raise BuildError(f"{where}: allow only knows {', '.join(CHECKS)}")
+    for name, rx in CHECKS.items():
+        if name in post["allow"]:
+            continue
+        hit = rx.search(text)
+        if hit:
+            line = text.count("\n", 0, hit.start()) + 1
+            raise BuildError(f"{where}:{line}: looks like {name} ({hit.group(0)[:24]!r}). Take it out, "
+                             f"or add `allow: {name}` if it is safe to publish")
+    return post
+
+
+# ---------- markdown ----------
+
+def inline(text: str) -> str:
+    """Markdown for one line (titles, summaries): smart quotes and `code`, no paragraph."""
+    out = markdown.markdown(text, extensions=["smarty"])
+    return re.sub(r"^<p>(.*)</p>$", r"\1", out, flags=re.S)
+
+
+def plain(fragment: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", fragment))
+
+
+def token_class(ttype) -> str:
+    if ttype in Comment:
+        return "c"
+    if ttype in Keyword or ttype in Operator.Word:
+        return "k"
+    if ttype in String:
+        return "s"
+    if ttype in Number:
+        return "n"
+    if ttype in Name.Function or ttype in Name.Builtin or ttype in Name.Class or ttype in Name.Decorator:
+        return "f"
+    return ""
+
+
+def highlight(m: re.Match) -> str:
+    lang, code = m.group(1), html.unescape(m.group(2))
+    try:
+        lexer = get_lexer_by_name(lang, stripnl=False, ensurenl=False)
+    except ClassNotFound:
+        return m.group(0)
+    parts, cls, buf = [], None, []
+
+    def flush():
+        if buf:
+            text = esc("".join(buf))
+            parts.append(f'<span class="tok-{cls}">{text}</span>' if cls else text)
+
+    for ttype, value in lexer.get_tokens(code):
+        c = token_class(ttype)
+        if c != cls:
+            flush()
+            cls, buf = c, []
+        buf.append(value)
+    flush()
+    return f'<pre><code class="language-{esc(lang)}">{"".join(parts)}</code></pre>'
+
+
+def render_body(post: dict, images: dict) -> str:
+    md = markdown.Markdown(extensions=["fenced_code", "tables", "sane_lists", "smarty", "toc"],
+                           extension_configs={"toc": {"permalink": False}})
+    body = md.convert(post["source"])
+    body = re.sub(r'<pre><code class="language-([\w+-]+)">(.*?)</code></pre>', highlight, body, flags=re.S)
+    body = body.replace("<table>", '<div class="table-wrap"><table>').replace("</table>", "</table></div>")
+
+    def image(m: re.Match) -> str:
+        attrs = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
+        src = attrs.get("src", "")
+        if src.startswith("img/"):
+            name = src[4:]
+            if name not in images:
+                raise BuildError(f"{post['where']}: no image _devlog/img/{name}")
+            src = f"/devlog/img/{name}"
+            size = images[name]["size"]
+        elif src.startswith(("http://", "https://")):
+            raise BuildError(f"{post['where']}: put images in _devlog/img, not on other sites ({src})")
+        else:
+            size = None
+        tag = f'<img src="{src}" alt="{attrs.get("alt", "")}"'
+        if size:
+            tag += f' width="{size[0]}" height="{size[1]}"'
+        tag += ' loading="lazy" decoding="async">'
+        if not attrs.get("alt"):
+            raise BuildError(f"{post['where']}: every image needs alt text: ![what it shows](img/...)")
+        cap = attrs.get("title")
+        return f"<figure>{tag}<figcaption>{cap}</figcaption></figure>" if cap else f"<figure>{tag}</figure>"
+
+    body = re.sub(r"<p><img ([^>]*?)\s*/?></p>", image, body)
+    if re.search(r'<img (?![^>]*loading="lazy")', body):
+        raise BuildError(f"{post['where']}: put each image on a line of its own")
+    words = len(re.findall(r"\w+", plain(body)))
+    post["minutes"] = max(1, math.ceil(words / 200))
+    return body
+
+
+# ---------- images ----------
+
+def image_size(data: bytes, ext: str):
+    try:
+        if ext == ".png":
+            return struct.unpack(">II", data[16:24])
+        if ext == ".gif":
+            return struct.unpack("<HH", data[6:10])
+        if ext in (".jpg", ".jpeg"):
+            i = 2
+            while i < len(data):
+                marker, length = data[i + 1], struct.unpack(">H", data[i + 2:i + 4])[0]
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                    return w, h
+                i += 2 + length
+        if ext == ".webp":
+            kind = data[12:16]
+            if kind == b"VP8X":
+                return (int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1)
+            if kind == b"VP8 ":
+                w, h = struct.unpack("<HH", data[26:30])
+                return w & 0x3FFF, h & 0x3FFF
+            if kind == b"VP8L":
+                b = int.from_bytes(data[21:25], "little")
+                return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+    except (struct.error, IndexError):
+        pass
+    return None
+
+
+def strip_metadata(data: bytes, ext: str, name: str) -> bytes:
+    """Drop EXIF, XMP, IPTC and text chunks (camera, time and location) and keep the picture."""
+    if ext in (".jpg", ".jpeg"):
+        if data[:2] != b"\xff\xd8":
+            raise BuildError(f"_devlog/img/{name} is not a JPEG")
+        out, i = bytearray(data[:2]), 2
+        while i < len(data):
+            if data[i] != 0xFF:
+                raise BuildError(f"_devlog/img/{name}: could not read this JPEG")
+            marker = data[i + 1]
+            if marker == 0xDA:  # start of scan: the rest is the picture
+                out += data[i:]
+                break
+            length = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if marker not in (0xE1, 0xED, 0xFE):  # APP1 Exif/XMP, APP13 IPTC, comments
+                out += data[i:i + 2 + length]
+            i += 2 + length
+        return bytes(out)
+    if ext == ".png":
+        out, i = bytearray(data[:8]), 8
+        while i < len(data):
+            length = struct.unpack(">I", data[i:i + 4])[0]
+            kind = data[i + 4:i + 8]
+            if kind not in (b"eXIf", b"tEXt", b"iTXt", b"zTXt", b"tIME"):
+                out += data[i:i + 12 + length]
+            i += 12 + length
+        return bytes(out)
+    if ext == ".webp":
+        chunks, i = [], 12
+        while i < len(data):
+            kind, length = data[i:i + 4], struct.unpack("<I", data[i + 4:i + 8])[0]
+            size = 8 + length + (length & 1)
+            if kind not in (b"EXIF", b"XMP "):
+                chunk = bytearray(data[i:i + size])
+                if kind == b"VP8X":
+                    chunk[8] &= ~0x0C  # clear the EXIF and XMP flags
+                chunks.append(bytes(chunk))
+            i += size
+        body = b"WEBP" + b"".join(chunks)
+        return b"RIFF" + struct.pack("<I", len(body)) + body
+    return data  # GIF and SVG carry no camera data
+
+
+def load_images() -> dict:
+    images = {}
+    folder = SRC / "img"
+    for path in sorted(folder.iterdir()) if folder.is_dir() else []:
+        if path.name.startswith("."):
+            continue
+        ext = path.suffix.lower()
+        if ext not in IMAGE_TYPES or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", path.name):
+            raise BuildError(f"_devlog/img/{path.name}: use .jpg, .png, .gif, .webp or .svg, "
+                             "named in lower case without spaces")
+        data = strip_metadata(path.read_bytes(), ext, path.name)
+        images[path.name] = {"data": data, "size": image_size(data, ext)}
+    return images
+
+
+# ---------- pages ----------
+
+def fill(template: str, values: dict) -> str:
+    def put(m):
+        if m.group(1) not in values:
+            raise BuildError(f"template slot {{{{{m.group(1)}}}}} has no value")
+        return values[m.group(1)]
+    return re.sub(r"{{(\w+)}}", put, template)
+
+
+def json_ld(data: dict) -> str:
+    return json.dumps(data, ensure_ascii=False, indent=2).replace("</", "<\\/")
+
+
+def meta_line(post: dict, link_tag: bool = False) -> str:
+    name = esc(TAGS[post["tag"]]["name"])
+    chip = (f'<a class="chip" href="/devlog/#{post["tag"]}">{name}</a>' if link_tag
+            else f'<span class="chip">{name}</span>')
+    return (f'{chip}<time datetime="{post["date"].isoformat()}">{long_date(post["date"])}</time>'
+            f'<span class="mins">{post["minutes"]} min read</span>')
+
+
+def post_image(post: dict, fallback: str = DEFAULT_IMAGE) -> tuple[str, str]:
+    """The post's own picture, else its project's, else `fallback` (pass "" for none)."""
+    if post["image"]:
+        return f"/devlog/{post['image']}", post["image_alt"]
+    return TAGS[post["tag"]].get("image", fallback), ""
+
+
+def common(year: int) -> dict:
+    return {"year": str(year), "devlog_current": ' aria-current="page"'}
+
+
+def render_index(posts: list, template: str, year: int) -> str:
+    present = [t for t in TAGS if any(p["tag"] == t for p in posts)]
+    filters = ['          <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>']
+    filters += [f'          <button type="button" class="filter" data-filter="{t}" aria-pressed="false">'
+                f'{esc(TAGS[t]["name"])}</button>' for t in present]
+    first = posts[0]
+    src, alt = post_image(first, fallback="")
+    art = (f'<img src="{src}" alt="{esc(alt)}">' if src else
+           f'<span class="media-empty-name">{esc(TAGS[first["tag"]]["name"])}</span>')
+    featured = f'''    <a class="card featured" href="/devlog/{first["slug"]}/" data-tag="{first["tag"]}">
+      <div class="post-art">{art}</div>
+      <div class="featured-text">
+        <p class="meta">{meta_line(first)}</p>
+        <h2>{first["title_html"]}</h2>
+        <p class="summary">{first["summary_html"]}</p>
+        <span class="btn btn-main">Read it</span>
+      </div>
+    </a>'''
+    cards = "\n".join(f'''      <a class="card post-card" href="/devlog/{p["slug"]}/" data-tag="{p["tag"]}">
+        <p class="meta">{meta_line(p)}</p>
+        <h3>{p["title_html"]}</h3>
+        <p>{p["summary_html"]}</p>
+      </a>''' for p in posts[1:])
+    description = "Build notes from Catherine Appleby: how Little Line, Waymark and her other small, cosy apps work."
+    ld = {
+        "@context": "https://schema.org", "@type": "Blog", "@id": f"{SITE}/devlog/#blog",
+        "name": "Cat’s Corner devlog", "url": f"{SITE}/devlog/", "inLanguage": "en-GB",
+        "description": description, "author": {"@id": f"{SITE}/#person"},
+        "isPartOf": {"@id": f"{SITE}/#website"},
+        "blogPost": [{"@type": "BlogPosting", "headline": p["title_text"], "url": f"{SITE}/devlog/{p['slug']}/",
+                      "datePublished": p["date"].isoformat()} for p in posts],
+    }
+    og_src, og_alt = post_image(first)
+    return fill(template, {
+        **common(year), "page_title": "Devlog – Cat’s Corner", "description": esc(description),
+        "url": f"{SITE}/devlog/", "og_title": "Cat’s Corner devlog", "og_image": SITE + og_src,
+        "og_image_alt": esc(og_alt or "Cat’s Corner"), "json_ld": json_ld(ld),
+        "filters": "\n".join(filters), "featured": featured, "cards": cards,
+    })
+
+
+def render_post(post: dict, older, newer, template: str, year: int) -> str:
+    tag = TAGS[post["tag"]]
+    url = f"{SITE}/devlog/{post['slug']}/"
+    src, alt = post_image(post)
+    changed = post["updated"] or post["date"]
+    updated = ""
+    if post["updated"]:
+        updated = (f'\n          <span class="mins">Updated <time datetime="{post["updated"].isoformat()}">'
+                   f'{long_date(post["updated"])}</time></span>')
+    try_card = ""
+    if "try" in tag:
+        title, blurb, href, button, icon = tag["try"]
+        try_card = f'''      <div class="card try-card">
+        <span class="book-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{icon}</svg></span>
+        <div><b>{esc(title)}</b><span>{esc(blurb)}</span></div>
+        <a class="btn btn-main" href="{href}">{esc(button)}</a>
+      </div>
+'''
+    pager = []
+    if older:
+        pager.append(f'        <a class="older" href="/devlog/{older["slug"]}/">← Older<span>{older["title_html"]}</span></a>')
+    if newer:
+        pager.append(f'        <a class="newer" href="/devlog/{newer["slug"]}/">Newer →<span>{newer["title_html"]}</span></a>')
+    ld = {
+        "@context": "https://schema.org", "@type": "BlogPosting", "@id": f"{url}#post",
+        "headline": post["title_text"], "description": post["summary_text"], "url": url,
+        "mainEntityOfPage": url, "inLanguage": "en-GB", "image": SITE + src,
+        "datePublished": post["date"].isoformat(), "dateModified": changed.isoformat(),
+        "author": {"@id": f"{SITE}/#person"}, "publisher": {"@id": f"{SITE}/#person"},
+        "isPartOf": {"@id": f"{SITE}/devlog/#blog"}, "about": tag["name"],
+    }
+    return fill(template, {
+        **common(year), "page_title": f"{esc(post['title_text'])} – Cat’s Corner devlog",
+        "description": esc(post["summary_text"]), "url": url, "og_title": esc(post["title_text"]),
+        "og_image": SITE + src, "og_image_alt": esc(alt or tag["name"]), "json_ld": json_ld(ld),
+        "date_iso": post["date"].isoformat(), "updated_iso": changed.isoformat(),
+        "title": post["title_html"], "summary": post["summary_html"], "tag": post["tag"],
+        "tag_name": esc(tag["name"]), "date": long_date(post["date"]), "minutes": str(post["minutes"]),
+        "updated": updated, "body": post["body"], "try": try_card, "pager": "\n".join(pager),
+    })
+
+
+def rfc822(d: dt.date) -> str:
+    return email.utils.format_datetime(dt.datetime(d.year, d.month, d.day, 12, tzinfo=dt.timezone.utc))
+
+
+def render_feed(posts: list) -> str:
+    def absolute(s):
+        return re.sub(r'(src|href)="/(?!/)', rf'\1="{SITE}/', s)
+
+    items = []
+    for p in posts:
+        url = f"{SITE}/devlog/{p['slug']}/"
+        content = absolute(p["body"]).replace("]]>", "]]]]><![CDATA[>")
+        items.append(f"""    <item>
+      <title>{esc(p["title_text"])}</title>
+      <link>{url}</link>
+      <guid isPermaLink="true">{url}</guid>
+      <pubDate>{rfc822(p["date"])}</pubDate>
+      <category>{esc(TAGS[p["tag"]]["name"])}</category>
+      <description>{esc(p["summary_text"])}</description>
+      <content:encoded><![CDATA[{content}]]></content:encoded>
+    </item>""")
+    newest = max((p["updated"] or p["date"]) for p in posts)
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Cat’s Corner devlog</title>
+    <link>{SITE}/devlog/</link>
+    <atom:link href="{SITE}/devlog/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Build notes from Catherine Appleby: how Little Line, Waymark and her other small, cosy apps work.</description>
+    <language>en-gb</language>
+    <lastBuildDate>{rfc822(newest)}</lastBuildDate>
+{chr(10).join(items)}
+  </channel>
+</rss>
+"""
+
+
+# ---------- sitemap and llms.txt (only the devlog's own marked block is touched) ----------
+
+def replace_block(text: str, start: str, end: str, block: str, before: str, where: str) -> str:
+    pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n?", re.S)
+    if text.count(start) > 1 or text.count(end) > 1:
+        raise BuildError(f"{where}: the devlog markers appear more than once; tidy it by hand")
+    if pattern.search(text):
+        return pattern.sub(lambda m: block, text)
+    if not block:
+        return text
+    i = text.find(before)
+    if i < 0:
+        return text.rstrip("\n") + "\n\n" + block
+    return text[:i] + block + text[i:]
+
+
+def update_sitemap(text: str, posts: list) -> str:
+    block = ""
+    if posts:
+        rows = [("devlog/", max((p["updated"] or p["date"]) for p in posts))]
+        rows += [(f"devlog/{p['slug']}/", p["updated"] or p["date"]) for p in posts]
+        urls = "".join(f"  <url>\n    <loc>{SITE}/{loc}</loc>\n    <lastmod>{d.isoformat()}</lastmod>\n  </url>\n"
+                       for loc, d in rows)
+        block = f"  <!-- devlog:start (written by _devlog/build.py) -->\n{urls}  <!-- devlog:end -->\n"
+    return replace_block(text, "  <!-- devlog:start", "<!-- devlog:end -->", block, "</urlset>", "sitemap.xml")
+
+
+def update_llms(text: str, posts: list) -> str:
+    block = ""
+    if posts:
+        lines = "".join(f"- [{p['title_text']}]({SITE}/devlog/{p['slug']}/): {p['summary_text']} "
+                        f"({TAGS[p['tag']]['name']}, {long_date(p['date'])})\n" for p in posts)
+        block = (f"<!-- devlog:start (written by _devlog/build.py) -->\n## Devlog\n\n"
+                 f"Build notes about the projects, newest first. RSS: {SITE}/devlog/feed.xml\n\n"
+                 f"{lines}<!-- devlog:end -->\n\n")
+    return replace_block(text, "<!-- devlog:start", "<!-- devlog:end -->\n\n", block, "## Skills", "llms.txt")
+
+
+# ---------- build ----------
+
+def build(root: Path, drafts: bool) -> int:
+    src_posts = SRC / "posts"
+    posts = [read_post(p) for p in sorted(src_posts.glob("*.md"))] if src_posts.is_dir() else []
+    seen = {}
+    for p in posts:
+        if p["slug"] in seen:
+            raise BuildError(f"{p['where']} and {seen[p['slug']]} have the same slug")
+        seen[p["slug"]] = p["where"]
+    posts = [p for p in posts if drafts or not p["draft"]]
+    posts.sort(key=lambda p: (p["date"], p["slug"]), reverse=True)
+    images = load_images()
+
+    for p in posts:
+        p["title_html"], p["summary_html"] = inline(p["title"]), inline(p["summary"])
+        p["title_text"], p["summary_text"] = plain(p["title_html"]), plain(p["summary_html"])
+        if p["image"]:
+            if not p["image"].startswith("img/") or p["image"][4:] not in images:
+                raise BuildError(f"{p['where']}: image should be img/<a file in _devlog/img>")
+            if not p["image_alt"]:
+                raise BuildError(f"{p['where']}: add image_alt to say what the image shows")
+        p["body"] = render_body(p, images)
+
+    out = root / "devlog"
+    if out.exists():
+        shutil.rmtree(out)
+    if posts:
+        year = dt.date.today().year
+        index_t = (SRC / "templates" / "index.html").read_text(encoding="utf-8")
+        post_t = (SRC / "templates" / "post.html").read_text(encoding="utf-8")
+        out.mkdir()
+        (out / "index.html").write_text(render_index(posts, index_t, year), encoding="utf-8")
+        for i, p in enumerate(posts):
+            older = posts[i + 1] if i + 1 < len(posts) else None
+            newer = posts[i - 1] if i > 0 else None
+            (out / p["slug"]).mkdir()
+            (out / p["slug"] / "index.html").write_text(render_post(p, older, newer, post_t, year), encoding="utf-8")
+        (out / "feed.xml").write_text(render_feed(posts), encoding="utf-8")
+        used = {n for n in images if any(f"/devlog/img/{n}" in p["body"] or p["image"] == f"img/{n}" for p in posts)}
+        if used:
+            (out / "img").mkdir()
+            for n in sorted(used):
+                (out / "img" / n).write_bytes(images[n]["data"])
+
+    for name, update in (("sitemap.xml", update_sitemap), ("llms.txt", update_llms)):
+        f = root / name
+        f.write_text(update(f.read_text(encoding="utf-8"), posts), encoding="utf-8")
+    return len(posts)
+
+
+def copy_site(dest: Path):
+    shutil.copytree(ROOT, dest, ignore=shutil.ignore_patterns(".git", "_devlog", ".DS_Store"), dirs_exist_ok=True)
+
+
+def differs(a: Path, b: Path) -> list:
+    cmp = filecmp.dircmp(a, b, ignore=[".git", "_devlog", ".DS_Store"])
+    out = [str(Path(cmp.left).relative_to(a) / n) for n in cmp.left_only + cmp.right_only]
+    _, mismatch, errors = filecmp.cmpfiles(a, b, cmp.common_files, shallow=False)
+    out += [str(Path(cmp.left).relative_to(a) / n) for n in mismatch + errors]
+    for sub in cmp.common_dirs:
+        out += [str(Path(sub) / x) for x in differs(a / sub, b / sub)]
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="fail if devlog/, sitemap.xml or llms.txt are out of date")
+    ap.add_argument("--preview", metavar="DIR", help="build a copy of the site in DIR, drafts included")
+    args = ap.parse_args()
+    try:
+        if args.preview:
+            dest = Path(args.preview).resolve()
+            if dest == ROOT or ROOT in dest.parents:
+                raise BuildError("--preview needs a folder outside the site repo")
+            copy_site(dest)
+            n = build(dest, drafts=True)
+            print(f"Preview of {n} post(s) in {dest}. Serve it with: python3 -m http.server -d {dest}")
+        elif args.check:
+            with tempfile.TemporaryDirectory() as tmp:
+                copy_site(Path(tmp))
+                build(Path(tmp), drafts=False)
+                stale = [d for d in differs(ROOT, Path(tmp)) if d.startswith("devlog") or d in ("sitemap.xml", "llms.txt")]
+            if stale:
+                print("Out of date, run python3 _devlog/build.py:\n  " + "\n  ".join(sorted(stale)))
+                return 1
+            print("Devlog is up to date.")
+        else:
+            n = build(ROOT, drafts=False)
+            print(f"Built {n} post(s)." if n else "No published posts yet: devlog/ is not built.")
+    except BuildError as e:
+        print(f"Devlog build stopped: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
