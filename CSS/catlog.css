@@ -161,6 +161,15 @@
 .prose th { color: var(--label); font-weight: 900; }
 .hc .prose th { color: #FFD400; }
 
+/* A note still to fill in (only ever seen in --preview) */
+.prose .placeholder {
+  padding: 16px 20px;
+  border: 3px dashed var(--accent);
+  border-radius: 18px;
+  color: var(--muted);
+}
+.prose .placeholder b { color: var(--accent); }
+
 /* Code blocks (highlight classes come from the build script) */
 .code { position: relative; }
 .prose pre {

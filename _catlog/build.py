@@ -191,7 +191,7 @@ def highlight(m: re.Match) -> str:
     return f'<pre><code class="language-{esc(lang)}">{"".join(parts)}</code></pre>'
 
 
-def render_body(post: dict, images: dict) -> str:
+def render_body(post: dict, images: dict, preview: bool = False) -> str:
     md = markdown.Markdown(extensions=["fenced_code", "tables", "sane_lists", "smarty", "toc"],
                            extension_configs={"toc": {"permalink": False}})
     body = md.convert(post["source"])
@@ -221,6 +221,14 @@ def render_body(post: dict, images: dict) -> str:
         return f"<figure>{tag}<figcaption>{cap}</figcaption></figure>" if cap else f"<figure>{tag}</figure>"
 
     body = re.sub(r"<p><img ([^>]*?)\s*/?></p>", image, body)
+
+    # Notes for Claude, on a line of their own: [image: what to show] or [code: what to show]
+    def note(m: re.Match) -> str:
+        if not preview:
+            raise BuildError(f"{post['where']}: still has a note to fill in: [{m.group(1)}: {plain(m.group(2))}]")
+        return f'<p class="placeholder"><b>{m.group(1).capitalize()} to add:</b> {m.group(2)}</p>'
+
+    body = re.sub(r"<p>\[(image|code):\s*(.*?)\]</p>", note, body, flags=re.S)
     if re.search(r'<img (?![^>]*loading="lazy")', body):
         raise BuildError(f"{post['where']}: put each image on a line of its own")
     words = len(re.findall(r"\w+", plain(body)))
@@ -530,7 +538,7 @@ def build(root: Path, drafts: bool) -> int:
                 raise BuildError(f"{p['where']}: image should be img/<a file in _catlog/img>")
             if not p["image_alt"]:
                 raise BuildError(f"{p['where']}: add image_alt to say what the image shows")
-        p["body"] = render_body(p, images)
+        p["body"] = render_body(p, images, preview=drafts)
 
     out = root / "catlog"
     if out.exists():

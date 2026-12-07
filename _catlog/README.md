@@ -37,6 +37,9 @@ The post, in Markdown.
   `![what it shows](img/name.jpg "Optional caption")`. The build removes camera, time and location data from the copy it
   publishes. Pictures on other sites aren't allowed.
 - **Tables** scroll sideways on phones by themselves.
+- **Notes for Claude:** where a picture or some code would help, write a note on a line of its own:
+  `[image: the Waymark setup screen]` or `[code: the golden test loop]`. Claude swaps each one for the real thing.
+  `--preview` shows notes as dashed boxes, and the real build won't publish a post that still has one.
 
 ## Before you publish
 
