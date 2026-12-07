@@ -32,7 +32,9 @@ jobs:
         run: python _devlog/build.py
       - name: Commit if anything changed
         run: |
-          git add -A devlog sitemap.xml llms.txt
+          git add -A sitemap.xml llms.txt
+          # devlog/ may not exist (no posts yet) or may just have been removed (last post unpublished).
+          if [ -d devlog ] || [ -n "$(git ls-files devlog)" ]; then git add -A devlog; fi
           if git diff --cached --quiet; then
             echo "Nothing to commit."
             exit 0
