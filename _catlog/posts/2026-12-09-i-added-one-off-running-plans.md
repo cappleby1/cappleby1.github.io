@@ -1,6 +1,6 @@
 ---
 title: I added one off running plans!
-summary: I wanted a way for people to plan a one off run based on the current ability!
+summary: I wanted a way for people to plan a one off run based on their current ability!
 tag: waymark
 time: 20:55
 ---
