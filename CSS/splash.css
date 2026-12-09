@@ -129,7 +129,7 @@
 .cl-latest { margin: 4px 0 0; font-weight: 800; font-size: 17px; line-height: 1.45; color: var(--text); }
 .cl-latest-label { display: inline-block; margin-right: 6px; color: var(--cl); text-transform: uppercase; letter-spacing: .6px; font-size: 13px; }
 .door-cl .door-go { background: var(--cl); box-shadow: 0 5px 0 #C9A04E; }
-.door-cl:hover .door-go, .door-cl:focus-visible .door-go { background: #FFE6B0; }
+.door.door-cl:hover .door-go, .door.door-cl:focus-visible .door-go { background: #FFE6B0; }
 .hc .door-cl .door-go { background: var(--accent); box-shadow: none; }
 .hc .door-cl .scene-box { border-right-width: 3px; }
 .hc .door, .hc .door:hover, .hc .door:focus-visible { box-shadow: none; text-decoration: none; }

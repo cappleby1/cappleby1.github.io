@@ -351,11 +351,15 @@ def meta_line(post: dict, link_tag: bool = False) -> str:
             f'<span class="mins">{post["minutes"]} min read</span>')
 
 
-def post_image(post: dict, fallback: str = DEFAULT_IMAGE) -> tuple[str, str]:
-    """The post's own picture, else its project's, else `fallback` (pass "" for none)."""
+def post_image(post: dict, fallback: str = DEFAULT_IMAGE, project: bool = True) -> tuple[str, str]:
+    """The post's card picture, else the first picture in the post, else (with `project`) its project's,
+    else `fallback` (pass "" for none)."""
     if post["image"]:
         return f"/catlog/{post['image']}", post["image_alt"]
-    return TAGS[post["tag"]].get("image", fallback), ""
+    m = re.search(r"!\[([^\]]*)\]\((img/[a-z0-9][a-z0-9._-]*)", post["source"])
+    if m:
+        return f"/catlog/{m.group(2)}", m.group(1)
+    return (TAGS[post["tag"]].get("image", fallback) if project else fallback), ""
 
 
 def common(year: int) -> dict:
@@ -368,7 +372,7 @@ def render_index(posts: list, template: str, year: int) -> str:
     filters += [f'          <button type="button" class="filter" data-filter="{t}" aria-pressed="false">'
                 f'{esc(TAGS[t]["name"])}</button>' for t in present]
     def card(p: dict) -> str:
-        src, alt = post_image(p, fallback="")
+        src, alt = post_image(p, fallback="", project=False)  # never a picture the post doesn't have
         art = (f'<img src="{src}" alt="{esc(alt)}" loading="lazy">' if src else
                f'<span class="media-empty-name">{esc(TAGS[p["tag"]]["name"])}</span>')
         return f'''    <a class="card featured" href="/catlog/{p["slug"]}/" data-tag="{p["tag"]}">
