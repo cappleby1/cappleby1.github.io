@@ -427,7 +427,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <span class="brand-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13.5h8.5V18l9-6.5-9-6.5v4.5H3z" fill="currentColor"/></svg></span>
     <span>Waymark</span>
   </a>
-  <span class="ver" title="Waymark, version v1.8.0">v1.8.0</span>
+  <span class="ver" title="Waymark, version v1.9.0">v1.9.0</span>
   <a class="top-btn" href="../" title="Back to Cat's site">&larr;<span class="t">&nbsp;Home</span></a>
   <span class="gap"></span>
   <a class="top-btn soft" href="https://ko-fi.com/catappleby" target="_blank" rel="noopener noreferrer" title="Support Waymark on Ko-fi">
@@ -1039,7 +1039,84 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     }
   }
 
-  const api = { GOALS, EXTRA_5K, PATHS, EXTRAS, MAX_WEEKS, startingPoints, fullWeeks, WEEKS_5K, WARM, COOL, build, check, levels, describe5k, total5k, steps5k, fmtDist, fmtPace, minWeeks, addDays, monday, weekday };
+  // ---------- one run: a single day out, like a parkrun, set to how far you can run now ----------
+  // o: {m, units, can: seconds you can run now without stopping, aim: 'easy' | 'strong', recent?: {m, secs},
+  //     warmup?: false to leave out the walk to the start, name?: what it's called, like "parkrun"}
+  // Out: {title, detail, steps, plan: 'run' | 'runwalk', run, walk, reps, pace (s/km while running), finish (s), notes}.
+  // Steps may be open (no secs or m): they end when you press lap, or when you stop. est: seconds, for drawing only.
+  const RUN_LADDER = [30, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720, 900];
+  const WALK_PACE = 630;   // seconds a km: a brisk walk between runs
+  const ONE_AIMS = ['easy', 'strong'];
+  const ONE_MIN = 1000, ONE_MAX = 42195;
+  function checkOne(o) {
+    if (!o || !(o.m >= ONE_MIN && o.m <= ONE_MAX)) return 'Pick a distance from 1 km to a marathon.';
+    if (!(o.can >= 15 && o.can <= 6 * 3600)) return 'Say how long you can run without stopping.';
+    if (!ONE_AIMS.includes(o.aim)) return 'Pick how you want it to go.';
+    if (o.recent != null && !(o.recent.m > 0 && o.recent.secs > 0)) return 'That recent time doesn’t look right.';
+    return null;
+  }
+  // the run/walk split: a run you could do about twice over, so the last one feels like the first; strong: a bit more
+  function splitFor(can, aim) {
+    const room = Math.max(30, can * (aim === 'strong' ? 0.7 : 0.5));
+    const run = [...RUN_LADDER].reverse().find((r) => r <= room) || 30;
+    return { run, walk: can < 120 ? 90 : 60 };
+  }
+  function oneRun(o) {
+    const err = checkOne(o);
+    if (err) throw new Error(err);
+    const km = o.m / 1000, strong = o.aim === 'strong', notes = [];
+    const label = (o.name && String(o.name).trim().slice(0, 40)) || fmtDist(o.m, o.units);
+    // the pace overall: from a recent time if there is one (eased off when it's an easy day), else from how long you
+    // can run now, which says roughly how fit you are
+    const fromRecent = o.recent ? (predict(o.recent, o.m, o.m) / km) * (strong ? 1 : 1.1) : null;
+    const base = o.can < 300 ? 480 : o.can < 900 ? 450 : o.can < 1800 ? 420 : 390;
+    const flat = fromRecent || base * (strong ? 0.95 : 1);
+    const warm = o.warmup === false ? [] : [{ kind: 'warmup', open: true, est: 300, effort: 'walk', note: 'Walk to loosen up. Press lap as you start' }];
+    // all the way at a run if you can run that long now (a strong run can go a little past it on the day)
+    if (o.can >= flat * km * (strong ? 0.85 : 1)) {
+      const steps = [...warm];
+      const u = unitM(o.units);
+      if (strong && o.m >= 3 * u) {
+        steps.push(run(u, 'steady', `Settle in: a little slower than ${fmtPace(flat, o.units)}`), run(o.m - u, 'race', `About ${fmtPace(flat, o.units)}`));
+        notes.push('The first stretch a touch slower than your pace, then hold it. If you’ve something left near the end, use it then.');
+      } else steps.push(run(o.m, 'easy', o.recent || strong ? `About ${fmtPace(flat, o.units)}` : 'Easy: you can talk in full sentences'));
+      const finish = Math.round(flat * km);
+      return { title: `${label} · run all the way`, detail: strong ? 'Even pace, no walking.' : 'Easy, steady pace the whole way. Walk a bit if you need to.',
+        steps, plan: 'run', run: null, walk: null, reps: null, pace: Math.round(flat), finish, notes };
+    }
+    // run/walk: the walks are planned from the start, so you have something left at the end
+    const { run: R, walk: W } = splitFor(o.can, o.aim);
+    // running pace: with a recent time, quick enough that the average (walks included) comes out as it says
+    let pace = base * (strong ? 0.95 : 1);
+    if (fromRecent) {
+      const left = (R + W) / fromRecent - W / WALK_PACE;
+      pace = left > 0 ? R / left : pace;
+      pace = clamp(pace, fromRecent * 0.7, fromRecent);
+    }
+    const cycleM = (R / pace + W / WALK_PACE) * 1000;
+    // time to cover the distance: whole run+walks, then what's left at a run (or a walk, once the run's done)
+    const whole = Math.floor(o.m / cycleM), rest = o.m - whole * cycleM, runM = (R / pace) * 1000;
+    const finish = Math.round(whole * (R + W) + (rest <= runM ? (rest / 1000) * pace : R + ((rest - runM) / 1000) * WALK_PACE));
+    // enough repeats to reach the finish with a little to spare, then keep going until you're over the line
+    const want = Math.max(2, Math.ceil((o.m * 1.1) / cycleM)), reps = Math.min(99, want);
+    const easy = strong ? 'steady' : 'easy';
+    const steps = [...warm,
+      { kind: 'repeat', reps, steps: [
+        { kind: 'run', secs: R, effort: easy, note: o.recent || strong ? `Run, about ${fmtPace(pace, o.units)}` : 'Run, easy pace' },
+        { kind: 'walk', secs: W, effort: 'walk', note: 'Walk briskly' }] },
+      { kind: 'run', open: true, est: 60, effort: easy, note: 'On to the finish' }];
+    notes.push('Walk from the first beep, even if you feel fresh: the early walks are what keep your legs for the end.');
+    if (want > reps) notes.push('A watch workout counts up to 99 run/walks. After the last, carry on the same way to the finish.');
+    if (/parkrun/i.test(label) && finish > 2700) notes.push('Walking is fine: at a parkrun, someone walks at the back and waits for everyone.');
+    const run_ = mins(R), walk_ = mins(W);
+    return { title: `${label} · run ${run_}, walk ${walk_}`, detail: `Run ${run_}, then walk ${walk_}, over and over to the finish. Your watch says when to change.`,
+      steps, plan: 'runwalk', run: R, walk: W, reps, pace: Math.round(pace), finish, notes };
+  }
+  // the run times on offer for "how long can you run without stopping?", in seconds
+  const CAN_RUN = [[60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes'], [1200, '20 minutes'], [1800, '30 minutes'], [3600, 'An hour or more']];
+
+  const api = { GOALS, EXTRA_5K, PATHS, EXTRAS, MAX_WEEKS, startingPoints, fullWeeks, WEEKS_5K, WARM, COOL, build, check, levels, describe5k, total5k, steps5k, fmtDist, fmtPace, minWeeks, addDays, monday, weekday,
+    oneRun, checkOne, splitFor, CAN_RUN };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Plans = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -1081,7 +1158,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   }
   function seg(st, fivek, rep) {
     const s = { kind: st.kind, group: group(st, fivek), effort: st.effort || null, note: st.note || null, rep };
-    if (st.m) { s.m = st.m; s.secs = null; } else { s.secs = st.secs; s.m = null; }
+    // an open step has neither: it ends when you press lap (est: a guess at its time, for totals)
+    if (st.open) { s.open = true; s.m = null; s.secs = null; s.est = st.est || 0; } else if (st.m) { s.m = st.m; s.secs = null; } else { s.secs = st.secs; s.m = null; }
     // a jog between hard reps is called a jog, not a walk
     s.name = st.kind === 'walk' && st.effort !== 'walk' ? 'Jog' : WHAT[st.kind] || 'Run';
     return s;
@@ -1094,7 +1172,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     if (effort === 'hard') return paces.hard / 1000;
     return (paces.easy[0] + paces.easy[1]) / 2000;
   }
-  const estimate = (s, paces) => (s.secs != null ? s.secs : Math.round(s.m * secsPerM(s.effort, paces)));
+  const estimate = (s, paces) => (s.open ? s.est : s.secs != null ? s.secs : Math.round(s.m * secsPerM(s.effort, paces)));
   const total = (segs, paces) => segs.reduce((a, s) => a + estimate(s, paces), 0);
 
 
@@ -1178,7 +1256,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       const range = speedRange(s, paces);
       const label = `${s.name}${s.rep ? ` ${s.rep.replace(' of ', '/')}` : ''}`;
       return [[254, UINT16, i], [0, STR(16), label],
-        [1, ENUM, s.secs != null ? 0 : 1], [2, UINT32, s.secs != null ? Math.round(s.secs * 1000) : Math.round(s.m * 100)],
+        [1, ENUM, s.open ? 5 : s.secs != null ? 0 : 1], [2, UINT32, s.open ? null : s.secs != null ? Math.round(s.secs * 1000) : Math.round(s.m * 100)],
         [3, ENUM, range ? 0 : 2], [4, UINT32, range ? 0 : null], [5, UINT32, range ? range[0] : null], [6, UINT32, range ? range[1] : null],
         [7, ENUM, INTENSITY[s.kind] ?? (s.group === 'walk' ? 4 : 0)], [8, STR(48), s.note || '']];
     };
@@ -1904,7 +1982,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         continue;
       }
       const walk = st.kind === 'walk' || st.effort === 'walk';
-      out.push([fivek ? (walk ? 'walk' : 'run') : walk ? 'walk' : ['tempo', 'hard', 'hill', 'stride', 'race'].includes(st.effort) ? 'hard' : 'easy', st.secs || st.m * SEC_PER_M]);
+      out.push([fivek ? (walk ? 'walk' : 'run') : walk ? 'walk' : ['tempo', 'hard', 'hill', 'stride', 'race'].includes(st.effort) ? 'hard' : 'easy', st.open ? st.est || 30 : st.secs || st.m * SEC_PER_M]);
     }
     return out;
   }
@@ -2166,7 +2244,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     fill(app,
       step === 0 ? h('section', { class: 'hero' }, h('div', { class: 'hero-badge', 'aria-hidden': 'true' }, signIcon()),
         h('div', { class: 'hero-text' }, h('p', { class: 'kicker' }, 'Free run plans, from your first run to your first ultra'), h('h1', {}, 'Run plans from 5K to ultra'),
-          h('p', { class: 'lead' }, 'Seven quick steps and you have a week-by-week plan that starts where you are, builds gently and tapers before race day. No account, and it all stays on your device.'))) : null,
+          h('p', { class: 'lead' }, 'Seven quick steps and you have a week-by-week plan that starts where you are, builds gently and tapers before race day. No account, and it all stays on your device.'),
+          h('p', { class: 'small', style: 'margin:12px 0 0' }, h('a', { href: '#one' }, 'Just one run, like a parkrun on Saturday? Plan a single run →')))) : null,
       incoming ? h('div', { class: 'card banner' }, h('b', {}, 'Someone shared a plan with you. '), 'Check it over, change anything, then make it yours.') : null,
       h('section', { class: 'wiz', 'aria-labelledby': 'wiz-q' },
         trail,
@@ -2270,6 +2349,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
             h('button', { type: 'button', class: 'btn soft', onclick: () => openPoster(plan) }, 'Plan picture'),
             h('button', { type: 'button', class: 'btn soft', onclick: () => { location.hash = 'print'; } }, 'Print'),
             h('button', { type: 'button', class: 'btn soft', onclick: () => openExport(plan) }, 'Watch & calendar'),
+            h('button', { type: 'button', class: 'btn soft', onclick: () => { location.hash = 'one'; } }, 'One run'),
             h('button', { type: 'button', class: 'btn soft', onclick: openShare }, 'Share progress'),
             h('button', { type: 'button', class: 'btn soft', onclick: openLink }, 'Plan link'),
             h('button', { type: 'button', class: 'btn soft', onclick: startOver }, 'New plan'))),
@@ -2693,6 +2773,102 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     document.title = `${title} · Waymark`;
   }
 
+  // ---------- one run: a single day out, like a parkrun, set to how much you can run now (Plans.oneRun) ----------
+  // Only the answers are kept in this browser, so coming back shows the same run.
+  const OKEY = 'waymark-one';
+  const ONE_DIST = [[5000, '5K'], [10000, '10K'], [21097.5, 'Half'], ['other', 'Other']];
+  const nextSaturday = () => { const t = new Date(); t.setDate(t.getDate() + ((6 - t.getDay() + 7) % 7 || 7)); return iso(t); };
+  function loadOne() {
+    const f = { date: nextSaturday(), name: '', units: (state && state.settings.units) || null, dist: 5000, other: '', can: null, aim: 'easy', warmup: true, recentM: '5000', recentT: '' };
+    try {
+      const v = JSON.parse(localStorage.getItem(OKEY) || 'null');
+      if (!v || typeof v !== 'object') return f;
+      for (const k of Object.keys(f)) if (v[k] !== undefined && (typeof v[k] === typeof f[k] || f[k] === null)) f[k] = v[k];
+      if (!isDate(f.date) || f.date < today()) f.date = nextSaturday();
+      if (!ONE_DIST.some(([d]) => d === f.dist)) f.dist = 5000;
+      if (!P.CAN_RUN.some(([c]) => c === f.can)) f.can = null;
+      if (!['km', 'mi'].includes(f.units)) f.units = null;
+      f.name = String(f.name).slice(0, 40);
+    } catch (e) { /* start afresh */ }
+    return f;
+  }
+  let one = loadOne();
+  const saveOne = () => { try { localStorage.setItem(OKEY, JSON.stringify(one)); } catch (e) { /* works, just not across a reload */ } };
+  function oneSettings() {
+    const units = one.units || 'km';
+    const o = { m: one.dist === 'other' ? Math.round(parseFloat(one.other) * (units === 'mi' ? 1609.344 : 1000)) : one.dist, units, can: one.can, aim: one.aim };
+    const secs = readClock(one.recentT);
+    if (secs) o.recent = { m: +one.recentM, secs };
+    if (!one.warmup) o.warmup = false;
+    if (one.name.trim()) o.name = one.name.trim();
+    return o;
+  }
+  function oneSteps(steps, units) {
+    const amt = (x) => (x.m ? P.fmtDist(x.m, units) : mins(x.secs));
+    return h('ul', { class: 'steps' }, steps.map((st) => {
+      const k = st.kind === 'repeat' ? 'run' : parts([st], true)[0][0];
+      const text = st.kind === 'repeat' ? `${st.reps} × (${st.steps.map((x) => `${x.kind === 'walk' ? 'walk' : 'run'} ${amt(x)}`).join(', ')})`
+        : st.open ? (st.kind === 'warmup' ? 'Before the start' : 'Then') : `${st.kind === 'warmup' ? 'Warm up' : st.kind === 'walk' ? 'Walk' : 'Run'}: ${amt(st)}`;
+      const note = st.kind === 'repeat' ? st.steps[0].note : st.note;
+      return h('li', { class: 'k-' + k, style: 'background:none' }, h('span', {}, text, note ? h('span', { class: 'note' }, ` · ${note}`) : null));
+    }));
+  }
+  const clockText = (sec) => { sec = Math.round(sec); const hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
+    return `${hh ? `${hh}:${String(mm).padStart(2, '0')}` : mm}:${String(ss).padStart(2, '0')}`; };
+  function renderOne() {
+    document.title = 'One run · Waymark';
+    const o = oneSettings();
+    const problem = !one.units ? 'Pick kilometres or miles.' : one.can == null ? 'Say how long you can run without stopping.' : !one.date ? 'Pick a day.' : P.checkOne(o);
+    let r = null;
+    if (!problem) { try { r = P.oneRun(o); } catch (e) { r = null; } }
+    const redoOne = () => { saveOne(); renderOne(); };
+    const pickRow = (label, items, isOn, set) => h('div', { class: 'chips', role: 'radiogroup', 'aria-label': label },
+      items.map(([v, t]) => h('button', { type: 'button', role: 'radio', class: 'chip', 'aria-checked': String(isOn(v)), onclick: () => { set(v); redoOne(); } }, t)));
+    const units = one.units || 'km', title = r && r.title;
+    const fitName = (one.name.trim() || 'One run').slice(0, 15);
+    fill(app,
+      h('div', { class: 'headline' }, h('div', {},
+        h('p', { class: 'kicker' }, 'One run'), h('h1', {}, 'Plan a single run'),
+        h('p', { class: 'lead' }, 'A parkrun on Saturday, a fun run, a first 10K: when to run and when to walk, worked out from how much you can run now. Put it on your Garmin and it beeps at every change.'),
+        h('p', { class: 'small', style: 'margin:12px 0 0' }, h('a', { href: './', onclick: (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname); render(); } }, state ? '← Back to your plan' : '← Back to run plans')))),
+      h('section', { class: 'card', style: 'margin-top:22px' },
+        h('p', { class: 'label', style: 'margin-top:0' }, 'Which day?'),
+        h('div', { class: 'row' }, h('label', { class: 'f' }, 'Date', h('input', { type: 'date', value: one.date, min: today(), onchange: (e) => { one.date = e.target.value; redoOne(); } })),
+          h('label', { class: 'f' }, 'Called (optional)', h('input', { type: 'text', maxlength: '40', placeholder: 'parkrun', value: one.name, onchange: (e) => { one.name = e.target.value; redoOne(); } }))),
+        h('p', { class: 'label' }, 'How far?'),
+        pickRow('Units', [['km', 'Kilometres'], ['mi', 'Miles']], (v) => v === one.units, (v) => { one.units = v; }),
+        h('div', { style: 'height:8px' }),
+        pickRow('Distance', ONE_DIST, (v) => v === one.dist, (v) => { one.dist = v; }),
+        one.dist === 'other' ? h('div', { class: 'row', style: 'margin-top:10px' }, h('label', { class: 'f' }, units === 'mi' ? 'Miles' : 'Kilometres',
+          h('input', { type: 'number', inputmode: 'decimal', min: '1', max: '42', step: '0.1', value: one.other, onchange: (e) => { one.other = e.target.value; redoOne(); } }))) : null,
+        h('p', { class: 'label' }, 'How long can you run now without stopping?'),
+        pickRow('How long you can run', P.CAN_RUN, (v) => v === one.can, (v) => { one.can = v; }),
+        h('p', { class: 'dim small' }, 'At an easy pace, on a normal day. If you’re not sure, pick the shorter one.'),
+        h('p', { class: 'label' }, 'How do you want it to go?'),
+        pickRow('Aim', [['easy', 'Comfortable'], ['strong', 'My best on the day']], (v) => v === one.aim, (v) => { one.aim = v; }),
+        h('p', { class: 'label' }, 'A recent time, for paces (optional)'),
+        h('div', { class: 'row' },
+          h('label', { class: 'f' }, 'Distance', h('select', { onchange: (e) => { one.recentM = e.target.value; redoOne(); } }, RECENT.map(([v, t]) => h('option', { value: v, selected: v === one.recentM }, t)))),
+          h('div', { class: 'f' }, 'Time', clockIn('Recent time', one.recentT, (v) => { one.recentT = v; redoOne(); }))),
+        h('p', { class: 'dim small' }, 'Walks included is fine. Without one, the pace comes from how long you can run.'),
+        h('p', { class: 'label' }, 'Before the start'),
+        pickRow('Warm-up', [[true, 'Walk first, press lap to start'], [false, 'Start the workout as I start']], (v) => v === one.warmup, (v) => { one.warmup = v; }),
+        h('p', { class: 'dim small' }, 'With a walk first, start the workout on your watch early and press lap as the run begins.')),
+      r ? h('section', { class: 'card today', style: 'display:block', 'aria-label': 'Your run' },
+        h('p', { class: 'label', style: 'margin-top:0' }, longDate(one.date)),
+        h('h2', { style: 'margin:0' }, title),
+        h('p', {}, `${r.detail} About ${clockText(r.finish)} to the finish.`),
+        stripOf(parts(r.steps, true)),
+        oneSteps(r.steps, units),
+        r.notes.map((n) => h('p', { class: 'dim small' }, n)),
+        h('div', { class: 'plan-tools' },
+          h('button', { type: 'button', class: 'btn', onclick: () => download(`${fitName.replace(/ /g, '-')}.fit`, X.fitWorkout(fitName, T.segments(r.steps, true)), 'application/vnd.ant.fit') }, 'Watch file (.fit)'),
+          h('button', { type: 'button', class: 'btn soft', onclick: () => download('waymark-one-run.ics', X.ics(`Waymark: ${title}`, `one-${one.date}`,
+            [{ date: one.date, title: `${title} (Waymark)`, description: `${r.detail}\n\n${r.notes.join('\n')}\n\nAbout ${clockText(r.finish)} to the finish.` }]), 'text/calendar') }, 'Add to calendar (.ics)')),
+        h('p', { class: 'small' }, h('a', { href: 'watch/' }, 'How to copy a workout onto your watch →')))
+        : h('p', { class: 'card banner', role: 'status', style: 'margin-top:22px' }, problem));
+  }
+
   // ---------- start ----------
   function render() {
     document.title = 'Waymark · run plans from 5K to ultra';
@@ -2715,6 +2891,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       }
       return renderSetup(true);
     }
+    if (location.hash === '#one') return renderOne();
     if (state) renderPlan(); else renderSetup();
   }
   window.addEventListener('hashchange', render);
