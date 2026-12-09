@@ -1,6 +1,7 @@
 /* Cat’s Corner – the animated splash (index.html). Builds on style.css. */
 
 :root {
+  --cl: #FFD98A;
   --sc-sky: #0F1D33;
   --sc-hill-far: #1A2E4C;
   --sc-hill-mid: #213B5E;
@@ -15,6 +16,7 @@
   --cat-ear: #F4A9C0;
 }
 :root.hc {
+  --cl: #FFD400;
   --sc-sky: #000000;
   --sc-hill-far: #000000;
   --sc-hill-mid: #000000;
@@ -117,6 +119,19 @@
 .door-wm:hover, .door-wm:focus-visible { box-shadow: -6px 0 0 var(--new), 0 18px 40px rgba(0, 0, 0, .35); }
 .door-pf { box-shadow: -6px 0 0 var(--muted); }
 .door-pf:hover, .door-pf:focus-visible { box-shadow: -6px 0 0 var(--muted), 0 18px 40px rgba(0, 0, 0, .35); }
+.door-cl { grid-column: 1 / -1; flex-direction: row; box-shadow: -6px 0 0 var(--cl); }
+.door-cl:hover, .door-cl:focus-visible { box-shadow: -6px 0 0 var(--cl), 0 18px 40px rgba(0, 0, 0, .35); }
+.door-cl .scene-box { flex: 0 0 52%; aspect-ratio: auto; min-height: 280px; border-bottom: 0; border-right: 2px solid var(--border); }
+.door-cl .door-body { justify-content: center; padding: 30px 36px 34px; }
+.door-cl h2 { font-size: 44px; }
+.door-cl .door-desc { flex: 0 1 auto; font-size: 18px; }
+.chip-cl { background: var(--cl); color: var(--on-accent); border-color: var(--cl); }
+.cl-latest { margin: 4px 0 0; font-weight: 800; font-size: 17px; line-height: 1.45; color: var(--text); }
+.cl-latest-label { display: inline-block; margin-right: 6px; color: var(--cl); text-transform: uppercase; letter-spacing: .6px; font-size: 13px; }
+.door-cl .door-go { background: var(--cl); box-shadow: 0 5px 0 #C9A04E; }
+.door-cl:hover .door-go, .door-cl:focus-visible .door-go { background: #FFE6B0; }
+.hc .door-cl .door-go { background: var(--accent); box-shadow: none; }
+.hc .door-cl .scene-box { border-right-width: 3px; }
 .hc .door, .hc .door:hover, .hc .door:focus-visible { box-shadow: none; text-decoration: none; }
 .hc .door:hover h2, .hc .door:focus-visible h2 { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -196,6 +211,34 @@
 .hc .sc-disc, .hc .wm-ring { fill: #FFD400; stroke: #FFD400; }
 .hc .sc-disc-arrow { stroke: #000; }
 
+/* ---------- Catlog ---------- */
+.cl-window { fill: #13243F; }
+.cl-frame { stroke: #28435E; stroke-width: 5; fill: none; }
+.cl-frame-edge { fill: none; stroke: #28435E; stroke-width: 6; }
+.cl-glow { fill: #FFD98A; fill-opacity: .45; }
+.cl-lamp { fill: #FFD98A; }
+.cl-lamp-arm { stroke: #A6BBD6; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.cl-mug { fill: #7CC4FF; }
+.cl-mug-handle { stroke: #7CC4FF; stroke-width: 3.5; }
+.cl-steam path { fill: none; stroke: #A6BBD6; stroke-width: 2.5; stroke-linecap: round; opacity: 0; animation: steam 3s ease-out infinite; }
+.cl-steam path:nth-child(2) { animation-delay: 1.5s; }
+.cl-desk { fill: #8A6A4E; }
+.cl-desk-front { fill: #5E4632; }
+.cl-screen { fill: #213759; stroke: #3F5C85; stroke-width: 3; }
+.cl-base { fill: #A6BBD6; }
+.cl-title { fill: #FFD98A; }
+.cl-line { fill: #A6BBD6; transform-box: fill-box; transform-origin: left center; animation: type 6s steps(12, end) infinite; }
+.cl-line.l2 { animation-name: type2; }
+.cl-line.l3 { animation-name: type3; }
+.cl-caret { fill: #EEF3FA; animation: caret 6s linear infinite; }
+.cl-tap { transform-box: fill-box; transform-origin: center; animation: tap .35s ease-in-out infinite alternate; }
+.hc .cl-window, .hc .cl-screen, .hc .cl-desk, .hc .cl-desk-front, .hc .cl-mug, .hc .cl-base { fill: #000; stroke: #FFF; stroke-width: 2; }
+.hc .cl-frame, .hc .cl-frame-edge, .hc .cl-lamp-arm, .hc .cl-mug-handle, .hc .cl-steam path { stroke: #FFF; }
+.hc .cl-lamp, .hc .cl-title { fill: #FFD400; }
+.hc .cl-glow { display: none; }
+.hc .cl-line, .hc .cl-caret { fill: #FFF; }
+.door-cl:hover .cl-line, .door-cl:focus-visible .cl-line, .door-cl:hover .cl-caret, .door-cl:focus-visible .cl-caret { animation-duration: 3s; }
+
 /* ---------- Portfolio ---------- */
 .sp { transform-box: fill-box; animation: pick 8s cubic-bezier(.34, 1.56, .64, 1) infinite; }
 .sp1 { fill: #7CC4FF; }
@@ -240,10 +283,19 @@
 @keyframes march { to { stroke-dashoffset: -11; } }
 @keyframes sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 @keyframes ring { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(2.4); } }
+@keyframes type { 0% { transform: scaleX(0); } 25%, 92% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes type2 { 0%, 25% { transform: scaleX(0); } 50%, 92% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes type3 { 0%, 50% { transform: scaleX(0); } 75%, 92% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes caret { 0%, 74% { opacity: 0; } 75%, 80%, 90% { opacity: 1; } 85%, 95%, 100% { opacity: 0; } }
+@keyframes tap { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+@keyframes steam { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: .7; } 100% { opacity: 0; transform: translateY(-14px); } }
 @keyframes pick { 0%, 4% { transform: none; } 9% { transform: translateY(-14px); } 15%, 100% { transform: none; } }
 
 /* ---------- Layout tweaks ---------- */
 @media (max-width: 960px) {
+  .door-cl { flex-direction: column; }
+  .door-cl .scene-box { flex: none; border-right: 0; border-bottom: 2px solid var(--border); aspect-ratio: 16 / 7; min-height: 0; }
+  .door-cl h2 { font-size: 36px; }
   .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .door-pf { grid-column: 1 / -1; flex-direction: row; }
   .door-pf .scene-box { flex: 0 0 46%; border-bottom: 0; border-right: 2px solid var(--border); aspect-ratio: auto; min-height: 220px; }
@@ -252,6 +304,8 @@
   .welcome { padding-top: 36px; }
   .doors { grid-template-columns: 1fr; padding-top: 36px; }
   .door-pf { flex-direction: column; }
+  .door-cl .scene-box { aspect-ratio: 16 / 9; }
+  .door-cl .door-body { padding: 22px 26px 28px; }
   .door-pf .scene-box { flex: none; border-right: 0; border-bottom: 2px solid var(--border); aspect-ratio: 16 / 10; min-height: 0; }
 }
 

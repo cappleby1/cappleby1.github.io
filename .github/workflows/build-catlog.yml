@@ -32,7 +32,7 @@ jobs:
         run: python _catlog/build.py
       - name: Commit if anything changed
         run: |
-          git add -A sitemap.xml llms.txt
+          git add -A sitemap.xml llms.txt index.html
           # catlog/ may not exist (no posts yet) or may just have been removed (last post unpublished).
           if [ -d catlog ] || [ -n "$(git ls-files catlog)" ]; then git add -A catlog; fi
           if git diff --cached --quiet; then

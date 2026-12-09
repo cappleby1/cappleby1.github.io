@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Catlog from _catlog/posts/*.md.
 
-    python3 _catlog/build.py              build into catlog/, feed, sitemap and llms.txt
+    python3 _catlog/build.py              build into catlog/, feed, sitemap, llms.txt and the home page's Catlog card
     python3 _catlog/build.py --check      exit 1 if the built files are out of date
     python3 _catlog/build.py --preview D  copy the site to D and build there, drafts included
 
@@ -481,7 +481,7 @@ def render_feed(posts: list) -> str:
 """
 
 
-# ---------- sitemap and llms.txt (only the Catlog's own marked block is touched) ----------
+# ---------- sitemap, llms.txt and the home page (only the Catlog's own marked block is touched) ----------
 
 def replace_block(text: str, start: str, end: str, block: str, before: str, where: str) -> str:
     pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n?", re.S)
@@ -517,6 +517,15 @@ def update_llms(text: str, posts: list) -> str:
                  f"Build notes about the projects, newest first. RSS: {SITE}/catlog/feed.xml\n\n"
                  f"{lines}<!-- catlog:end -->\n\n")
     return replace_block(text, "<!-- catlog:start", "<!-- catlog:end -->\n\n", block, "## Skills", "llms.txt")
+
+
+def update_home(text: str, posts: list) -> str:
+    """The latest post's title on the home page's Catlog card."""
+    start, end = "          <!-- catlog-latest:start", "<!-- catlog-latest:end -->"
+    latest = (f'          <p class="cl-latest"><span class="cl-latest-label">Latest</span> {posts[0]["title_html"]}</p>\n'
+              if posts else "")
+    block = f"{start} (written by _catlog/build.py) -->\n{latest}          {end}\n"
+    return replace_block(text, start, end, block, '          <span class="btn btn-main door-go">Read the Catlog', "index.html")
 
 
 # ---------- build ----------
@@ -564,8 +573,10 @@ def build(root: Path, drafts: bool) -> int:
             for n in sorted(used):
                 (out / "img" / n).write_bytes(images[n]["data"])
 
-    for name, update in (("sitemap.xml", update_sitemap), ("llms.txt", update_llms)):
+    for name, update in (("sitemap.xml", update_sitemap), ("llms.txt", update_llms), ("index.html", update_home)):
         f = root / name
+        if name == "index.html" and not f.is_file():
+            continue  # a test copy of the site may have no home page
         f.write_text(update(f.read_text(encoding="utf-8"), posts), encoding="utf-8")
     return len(posts)
 
@@ -586,7 +597,7 @@ def differs(a: Path, b: Path) -> list:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="fail if catlog/, sitemap.xml or llms.txt are out of date")
+    ap.add_argument("--check", action="store_true", help="fail if catlog/, sitemap.xml, llms.txt or index.html are out of date")
     ap.add_argument("--preview", metavar="DIR", help="build a copy of the site in DIR, drafts included")
     args = ap.parse_args()
     try:
@@ -601,7 +612,7 @@ def main() -> int:
             with tempfile.TemporaryDirectory() as tmp:
                 copy_site(Path(tmp))
                 build(Path(tmp), drafts=False)
-                stale = [d for d in differs(ROOT, Path(tmp)) if d.startswith("catlog") or d in ("sitemap.xml", "llms.txt")]
+                stale = [d for d in differs(ROOT, Path(tmp)) if d.startswith("catlog") or d in ("sitemap.xml", "llms.txt", "index.html")]
             if stale:
                 print("Out of date, run python3 _catlog/build.py:\n  " + "\n  ".join(sorted(stale)))
                 return 1
