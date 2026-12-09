@@ -21,8 +21,8 @@
 
 Build notes about the projects, newest first. RSS: https://cappleby.online/catlog/feed.xml
 
-- [My train focus app!!](https://cappleby.online/catlog/my-train-focus-app/): This was such a joy to make and I was really excited to hear that people would like to use it! The first time I heard that someone has used little line after speaking to them about I got so excited. I’m really hoping that more people will start to pick this up! (Little Line, 9 December 2026)
 - [I made a running plan app!!](https://cappleby.online/catlog/i-made-a-running-plan-app/): Waymark is an app that will let people create running plans to help them stick and reach their goals! (Waymark, 9 December 2026)
+- [My train focus app!!](https://cappleby.online/catlog/my-train-focus-app/): This was such a joy to make and I was really excited to hear that people would like to use it! The first time I heard that someone has used little line after speaking to them about I got so excited. I’m really hoping that more people will start to pick this up! (Little Line, 9 December 2026)
 <!-- catlog:end -->
 
 ## Skills

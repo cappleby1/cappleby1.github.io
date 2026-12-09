@@ -25,6 +25,7 @@ The post, in Markdown.
 |---|---|
 | `title`, `summary`, `tag` | Needed. Tags: `little-line`, `waymark`, `pulse`, `home-server`, `watch`, `mac`, `games`, `site` (add more in `TAGS` in `build.py`). Little Line and Waymark posts get a "Try it" card. |
 | `date` | To override the date in the file name. |
+| `time` | `HH:MM`, so posts from the same day show newest first. Catlog Desk adds it when publishing. |
 | `updated` | Shows "Updated …" after a real change. |
 | `image`, `image_alt` | The post's picture for the front page and link previews, e.g. `img/waymark-setup.jpg`. Otherwise the project's picture is used. |
 | `draft: true` | Not published. Drafts still show in `--preview`. |

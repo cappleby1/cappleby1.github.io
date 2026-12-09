@@ -53,7 +53,7 @@ TAGS = {
     "site": {"name": "Cat’s Corner"},
 }
 
-FIELDS = {"title", "summary", "tag", "date", "updated", "image", "image_alt", "slug", "draft", "allow"}
+FIELDS = {"title", "summary", "tag", "date", "time", "updated", "image", "image_alt", "slug", "draft", "allow"}
 
 # Things that must never reach the public site. A post can skip a check with `allow: name, name`.
 CHECKS = {
@@ -114,13 +114,17 @@ def read_post(path: Path) -> dict:
         except ValueError:
             raise BuildError(f"{where}: {key} must look like 2026-12-03") from None
 
+    when = meta.get("time", "")  # optional HH:MM, so posts from the same day keep their order
+    if when and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", when):
+        raise BuildError(f"{where}: time must look like 20:45")
+
     slug = meta.get("slug", m.group(2))
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or slug in {"img", "feed.xml"}:
         raise BuildError(f"{where}: slug must be lower case letters, digits and hyphens")
     post = {
         "path": path, "where": where, "slug": slug, "tag": meta["tag"],
         "title": meta["title"], "summary": meta["summary"],
-        "date": date("date", m.group(1)), "draft": meta.get("draft", "").lower() in {"true", "yes"},
+        "date": date("date", m.group(1)), "time": when, "draft": meta.get("draft", "").lower() in {"true", "yes"},
         "image": meta.get("image", ""), "image_alt": meta.get("image_alt", ""),
         "allow": {a.strip() for a in meta.get("allow", "").split(",") if a.strip()},
         "source": text[fm.end():],
@@ -363,24 +367,23 @@ def render_index(posts: list, template: str, year: int) -> str:
     filters = ['          <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>']
     filters += [f'          <button type="button" class="filter" data-filter="{t}" aria-pressed="false">'
                 f'{esc(TAGS[t]["name"])}</button>' for t in present]
-    first = posts[0]
-    src, alt = post_image(first, fallback="")
-    art = (f'<img src="{src}" alt="{esc(alt)}">' if src else
-           f'<span class="media-empty-name">{esc(TAGS[first["tag"]]["name"])}</span>')
-    featured = f'''    <a class="card featured" href="/catlog/{first["slug"]}/" data-tag="{first["tag"]}">
+    def card(p: dict) -> str:
+        src, alt = post_image(p, fallback="")
+        art = (f'<img src="{src}" alt="{esc(alt)}" loading="lazy">' if src else
+               f'<span class="media-empty-name">{esc(TAGS[p["tag"]]["name"])}</span>')
+        return f'''    <a class="card featured" href="/catlog/{p["slug"]}/" data-tag="{p["tag"]}">
       <div class="post-art">{art}</div>
       <div class="featured-text">
-        <p class="meta">{meta_line(first)}</p>
-        <h2>{first["title_html"]}</h2>
-        <p class="summary">{first["summary_html"]}</p>
+        <p class="meta">{meta_line(p)}</p>
+        <h2>{p["title_html"]}</h2>
+        <p class="summary">{p["summary_html"]}</p>
         <span class="btn btn-main">Read it</span>
       </div>
     </a>'''
-    cards = "\n".join(f'''      <a class="card post-card" href="/catlog/{p["slug"]}/" data-tag="{p["tag"]}">
-        <p class="meta">{meta_line(p)}</p>
-        <h3>{p["title_html"]}</h3>
-        <p>{p["summary_html"]}</p>
-      </a>''' for p in posts[1:])
+
+    # Every post gets the same card: its picture, the summary and a Read it button, newest first.
+    first = posts[0]
+    featured = "\n".join(card(p) for p in posts).replace(' loading="lazy"', "", 1)
     description = "Build notes from Catherine Appleby: how Little Line, Waymark and her other small, cosy apps work."
     ld = {
         "@context": "https://schema.org", "@type": "Blog", "@id": f"{SITE}/catlog/#blog",
@@ -395,7 +398,7 @@ def render_index(posts: list, template: str, year: int) -> str:
         **common(year), "page_title": "Catlog – Cat’s Corner", "description": esc(description),
         "url": f"{SITE}/catlog/", "og_title": "Catlog", "og_image": SITE + og_src,
         "og_image_alt": esc(og_alt or "Cat’s Corner"), "json_ld": json_ld(ld),
-        "filters": "\n".join(filters), "featured": featured, "cards": cards,
+        "filters": "\n".join(filters), "featured": featured,
     })
 
 
@@ -527,7 +530,7 @@ def build(root: Path, drafts: bool) -> int:
             raise BuildError(f"{p['where']} and {seen[p['slug']]} have the same slug")
         seen[p["slug"]] = p["where"]
     posts = [p for p in posts if drafts or not p["draft"]]
-    posts.sort(key=lambda p: (p["date"], p["slug"]), reverse=True)
+    posts.sort(key=lambda p: (p["date"], p["time"], p["slug"]), reverse=True)
     images = load_images()
 
     for p in posts:

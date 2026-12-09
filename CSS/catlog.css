@@ -67,6 +67,7 @@
   text-decoration: none;
   color: var(--text);
 }
+.featured ~ .featured { margin-top: 20px; }
 .featured:hover { color: var(--text); }
 .featured:hover h2 { text-decoration: underline; text-underline-offset: 4px; }
 .post-art {
@@ -90,22 +91,6 @@
 .meta a.chip:hover { background: var(--border); border-color: var(--border); color: var(--text); }
 .hc .meta a.chip:hover { background: #FFFFFF; color: #000000; }
 
-.post-grid {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
-}
-.post-card {
-  padding: 22px 24px;
-  display: flex; flex-direction: column; gap: 8px;
-  text-decoration: none;
-  color: var(--text);
-}
-.post-card:hover { color: var(--text); }
-.post-card:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
-.post-card h3 { margin: 0; font-weight: 900; font-size: 21px; line-height: 1.25; }
-.post-card p { margin: 0; color: var(--muted); font-weight: 600; line-height: 1.55; }
 [data-tag][hidden] { display: none; }
 
 .dl-empty { margin-top: 32px; padding: 28px; text-align: center; color: var(--muted); font-weight: 700; }
@@ -231,7 +216,6 @@
   .featured { grid-template-columns: 1fr; }
   .post-art { min-height: 180px; border-right: 0; border-bottom: 2px solid var(--border); }
   .featured-text { padding: 22px; }
-  .post-grid { grid-template-columns: 1fr; }
   .prose { font-size: 17px; }
   .prose pre { font-size: 14px; padding: 50px 16px 16px; }
   .pager { grid-template-columns: 1fr; }
