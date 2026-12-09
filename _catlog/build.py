@@ -37,6 +37,12 @@ DEFAULT_IMAGE = "/Images/little-line.jpg"
 FLAG = '<path d="M7 21V4"/><path d="M7 5h11l-3 4 3 4H7"/>'
 TRAIN = '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/>'
 
+NEWSPAPER = ('<svg class="post-art-icon" viewBox="0 0 64 64" aria-hidden="true">'
+             '<path d="M12 12h34v38a4 4 0 0 1-4 4H14a6 6 0 0 1-6-6V16a4 4 0 0 1 4-4z" class="np-page"/>'
+             '<path d="M46 24h6a4 4 0 0 1 4 4v20a6 6 0 0 1-6 6h-8" class="np-page"/>'
+             '<rect x="15" y="19" width="24" height="7" rx="2" class="np-head"/>'
+             '<path d="M15 33h10M15 39h10M15 45h10M31 33h8M31 39h8M31 45h8" class="np-lines"/></svg>')
+
 # Project tags, in the order the filters show. "try" adds a card after the post linking to a public app.
 TAGS = {
     "little-line": {"name": "Little Line", "image": "/Images/little-line.jpg",
@@ -374,7 +380,7 @@ def render_index(posts: list, template: str, year: int) -> str:
     def card(p: dict) -> str:
         src, alt = post_image(p, fallback="", project=False)  # never a picture the post doesn't have
         art = (f'<img src="{src}" alt="{esc(alt)}" loading="lazy">' if src else
-               f'<span class="media-empty-name">{esc(TAGS[p["tag"]]["name"])}</span>')
+               NEWSPAPER)  # a post with no picture of its own gets a plain newspaper, not a borrowed picture
         return f'''    <a class="card featured" href="/catlog/{p["slug"]}/" data-tag="{p["tag"]}">
       <div class="post-art">{art}</div>
       <div class="featured-text">

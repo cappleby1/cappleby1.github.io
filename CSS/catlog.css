@@ -78,7 +78,12 @@
   overflow: hidden;
 }
 .post-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.post-art .media-empty-name { padding: 24px; text-align: center; }
+.post-art-icon { width: 120px; height: 120px; }
+.post-art-icon .np-page { fill: var(--surface); stroke: var(--label); stroke-width: 3; stroke-linejoin: round; }
+.post-art-icon .np-head { fill: var(--accent); }
+.post-art-icon .np-lines { stroke: var(--label); stroke-width: 3; stroke-linecap: round; fill: none; }
+.hc .post-art-icon .np-page { fill: #000; stroke: #FFF; }
+.hc .post-art-icon .np-lines { stroke: #FFF; }
 .featured-text { padding: 28px 30px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .featured h2 { margin: 0; font-weight: 900; font-size: clamp(26px, 3vw, 34px); line-height: 1.15; }
 .featured .summary { margin: 0; font-size: 17px; line-height: 1.6; color: var(--muted); font-weight: 600; }
