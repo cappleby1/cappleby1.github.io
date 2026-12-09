@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Catlog</title>
+    <link>https://cappleby.online/catlog/</link>
+    <atom:link href="https://cappleby.online/catlog/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Build notes from Catherine Appleby: how Little Line, Waymark and her other small, cosy apps work.</description>
+    <language>en-gb</language>
+    <lastBuildDate>Wed, 09 Dec 2026 12:00:00 +0000</lastBuildDate>
+    <item>
+      <title>My train focus app!!</title>
+      <link>https://cappleby.online/catlog/my-train-focus-app/</link>
+      <guid isPermaLink="true">https://cappleby.online/catlog/my-train-focus-app/</guid>
+      <pubDate>Wed, 09 Dec 2026 12:00:00 +0000</pubDate>
+      <category>Little Line</category>
+      <description>This was such a joy to make and I was really excited to hear that people would like to use it! The first time I heard that someone has used little line after speaking to them about I got so excited. I’m really hoping that more people will start to pick this up!</description>
+      <content:encoded><![CDATA[<p>The app uses (on my home server) an SQLite DB and javascript! The version that is ported onto this website uses firebase for the database which is new to me. I did this so that users would be able to easily sign up/in with google to be able to store their data.</p>
+<p>This was a super fun project and I really hope to keep adding to it in the future based on user feedback and more ideas!</p>
+<figure><img src="https://cappleby.online/catlog/img/image-a38e.png" alt="An image of little line" width="2000" height="972" loading="lazy" decoding="async"></figure>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

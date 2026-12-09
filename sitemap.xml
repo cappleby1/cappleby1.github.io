@@ -12,4 +12,14 @@
       <image:loc>https://cappleby.online/Images/little-line.jpg</image:loc>
     </image:image>
   </url>
+  <!-- catlog:start (written by _catlog/build.py) -->
+  <url>
+    <loc>https://cappleby.online/catlog/</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://cappleby.online/catlog/my-train-focus-app/</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+  <!-- catlog:end -->
 </urlset>

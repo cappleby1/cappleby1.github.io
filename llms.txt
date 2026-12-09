@@ -16,6 +16,14 @@
 - [Godot Platformer](https://github.com/cappleby1/Godot_Game): A small platformer made to learn Godot, with one full level, a timer, coins and a dead zone. Godot, GDScript.
 - [XR Unity App](https://github.com/cappleby1/xr_mobile_app): A mobile XR app. Scan a QR code to spawn a cube and play with it using on-screen buttons. Unity, XR.
 
+<!-- catlog:start (written by _catlog/build.py) -->
+## Catlog
+
+Build notes about the projects, newest first. RSS: https://cappleby.online/catlog/feed.xml
+
+- [My train focus app!!](https://cappleby.online/catlog/my-train-focus-app/): This was such a joy to make and I was really excited to hear that people would like to use it! The first time I heard that someone has used little line after speaking to them about I got so excited. I’m really hoping that more people will start to pick this up! (Little Line, 9 December 2026)
+<!-- catlog:end -->
+
 ## Skills
 
 Unity, Unreal Engine, Godot, GDScript, Python, OpenCV, JavaScript, FastAPI, SQLite, XR.
