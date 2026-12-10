@@ -206,3 +206,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape' && !panel.hidden) { setOpen(false); cog.focus(); }
   });
 });
+
+// SMIL (the Waymark runner) ignores CSS, so pause it by hand for reduced motion.
+(function () {
+  var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var sync = function () {
+    document.querySelectorAll('.scene').forEach(function (s) {
+      if (!s.pauseAnimations) return;
+      if (mq.matches) { s.pauseAnimations(); s.setCurrentTime(5); } else { s.unpauseAnimations(); }
+    });
+  };
+  sync();
+  if (mq.addEventListener) mq.addEventListener('change', sync);
+})();
