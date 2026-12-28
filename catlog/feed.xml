@@ -6,7 +6,28 @@
     <atom:link href="https://cappleby.online/catlog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Build notes from Catherine Appleby: how Little Line, Waymark and her other small, cosy apps work.</description>
     <language>en-gb</language>
-    <lastBuildDate>Wed, 09 Dec 2026 12:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 28 Dec 2026 12:00:00 +0000</lastBuildDate>
+    <item>
+      <title>Lots of changes on my home server!</title>
+      <link>https://cappleby.online/catlog/lots-of-changes-on-my-home-server/</link>
+      <guid isPermaLink="true">https://cappleby.online/catlog/lots-of-changes-on-my-home-server/</guid>
+      <pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+      <category>Home server</category>
+      <description>A round-up of everything I’ve changed on my home server lately: one sidebar for every app, my CDs moving in with my books, and lots of little tidy-ups.</description>
+      <content:encoded><![CDATA[<p>I&rsquo;ve been busy tidying up my home server this week so here&rsquo;s a round-up of everything that&rsquo;s changed!</p>
+<h2 id="one-sidebar-for-every-app">One sidebar for every app</h2>
+<p>Every app used to lay out its sections a bit differently, so I gave them all the same sidebar down the left, a bit like Notes. You can drag it wider or narrower, or hide it completely, and it works the same in every app. On my phone it becomes a bar along the bottom, which is so much easier to reach with my thumb.</p>
+<figure><img src="https://cappleby.online/catlog/img/home-sidebar.jpg" alt="Shelf on a computer with the sidebar on the left, next to Shelf on a phone with the bar along the bottom" width="1800" height="906" loading="lazy" decoding="async"></figure>
+<h2 id="a-new-dashboard">A new dashboard</h2>
+<p>I reworked the dashboard so my apps are always at the top, with a Right now section underneath and the server stats down the side.</p>
+<h2 id="my-cds-moved-in-with-my-books">My CDs moved in with my books</h2>
+<p>I had two separate apps, Shelf for my books and Crate for my CDs, and it felt silly jumping between them when they&rsquo;re basically doing the same job. So I merged them! Shelf now has a Books | CDs switch at the top and each side keeps its own tabs. The CDs&rsquo; Up next is now just one list of CDs I want to buy, and Shelf got a new icon: books on a shelf with a CD next to them.</p>
+<figure><img src="https://cappleby.online/catlog/img/shelf-cds.jpg" alt="The CDs side of Shelf, with the switch between Books, Audio and CDs at the top of the sidebar" width="1600" height="1042" loading="lazy" decoding="async"></figure>
+<h2 id="prologues-and-epilogues-count-now">Prologues and epilogues count now</h2>
+<p>I track most of my books by chapter, but The Alloy of Law has a prologue and an epilogue, which weren&rsquo;t counted at all. Now I can tick &ldquo;Has a prologue&rdquo; and &ldquo;Has an epilogue&rdquo; and each one counts as a chapter. I also changed the wording, so logging chapter 17 now says &ldquo;Started chapter 17 of 20 · 77% · 4 chapters and the epilogue to go&rdquo;. Much clearer!</p>
+<h2 id="steam-backlog-got-a-tidy-up">Steam Backlog got a tidy-up</h2>
+<p>It&rsquo;s down to 5 tabs with Settings behind a gear icon, and Now playing has a tab for each console. My favourite new bit is &ldquo;Will it run?&rdquo;, which checks a game against my PC&rsquo;s specs so I know before I buy it!</p>]]></content:encoded>
+    </item>
     <item>
       <title>I added one off running plans!</title>
       <link>https://cappleby.online/catlog/i-added-one-off-running-plans/</link>
